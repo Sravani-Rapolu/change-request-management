@@ -1,0 +1,18 @@
+{
+  "status_counts": {
+    "totalOrders": 127,
+    "pending_approval": 8,
+    "pending_validation": 5,
+    "exception": 12,
+    "completed": 38,
+    "validating": 3,
+    "in_progress": 15,
+    "awaiting_approval": 8,
+    "ready_to_execute": 6,
+    "disconnect_in_progress": 4,
+    "validation_not_triggered": 11,
+    "avgProcessingTime": 42.7,
+    "completionRate": 82.5,
+    "exceptionRate": 9.4
+  }
+}

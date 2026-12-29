@@ -1,0 +1,62 @@
+[
+  {
+    "id": "DC-2026-004",
+    "circuitId": "CKT-SEA-PDX-0567",
+    "circuitType": "Dark_Fiber",
+    "customerName": "Pacific Northwest Labs",
+    "customerAccountId": "PNL-40567",
+    "orderDate": "2026-03-18",
+    "requestedDisconnectDate": "2026-05-01",
+    "status": "pending_validation",
+    "priority": "low",
+    "queue": "validation_not_triggered",
+    "assignedTo": "u1",
+    "assignedTeam": "order-entry",
+    "location": { "aEnd": "Seattle, WA - 100 Pike St", "zEnd": "Portland, OR - 200 Burnside St" },
+    "validations": [],
+    "notes": [
+      { "id": "n6", "author": "Sarah Chen", "content": "Order submitted. Awaiting validation trigger.", "timestamp": "2026-03-18T11:00:00Z", "type": "manual" }
+    ],
+    "systemReferences": { "fusionId": "FUS-91012" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-18T11:00:00Z"
+  },
+  {
+    "id": "DC-2026-008",
+    "circuitId": "CKT-PHX-TUS-0123",
+    "circuitType": "Ethernet",
+    "customerName": "Desert Sun Media",
+    "customerAccountId": "DSM-80123",
+    "orderDate": "2026-03-20",
+    "requestedDisconnectDate": "2026-04-20",
+    "status": "pending_validation",
+    "priority": "low",
+    "queue": "validation_not_triggered",
+    "location": { "aEnd": "Phoenix, AZ - 900 Central Ave", "zEnd": "Tucson, AZ - 1000 Speedway Blvd" },
+    "validations": [],
+    "notes": [],
+    "systemReferences": { "fusionId": "FUS-92345" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-20T15:00:00Z"
+  },
+  {
+    "id": "DC-2026-012",
+    "circuitId": "CKT-RDU-CLT-0567",
+    "circuitType": "Ethernet",
+    "customerName": "Carolina Digital Services",
+    "customerAccountId": "CDS-12567",
+    "orderDate": "2026-03-21",
+    "requestedDisconnectDate": "2026-04-25",
+    "status": "pending_validation",
+    "priority": "medium",
+    "queue": "validation_not_triggered",
+    "location": { "aEnd": "Raleigh, NC - 1700 Fayetteville St", "zEnd": "Charlotte, NC - 1800 Trade St" },
+    "validations": [],
+    "notes": [
+      { "id": "n14", "author": "Sarah Chen", "content": "Customer submitted disconnect request via portal.", "timestamp": "2026-03-21T14:00:00Z", "type": "manual" }
+    ],
+    "systemReferences": { "fusionId": "FUS-93678" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-21T14:00:00Z"
+  }
+]

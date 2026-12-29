@@ -1,0 +1,291 @@
+@import "tailwindcss";
+
+/* Ensure the app root fills the viewport so flex children size correctly
+   and only the intended inner container scrolls. */
+html, body, #__next {
+  height: 100%;
+}
+
+:root {
+  --background: #f0f9ff;
+  --foreground: #0f172a;
+  --font-geist-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  --font-geist-mono: "SF Mono", Monaco, "Consolas", "Roboto Mono", "Menlo", "Liberation Mono", "Courier New", monospace;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f0f9ff;
+}
+::-webkit-scrollbar-thumb {
+  background: #bae6fd;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #7dd3fc;
+}
+
+/* Animation utilities */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.animate-slide-in {
+  animation: slideIn 0.3s ease-out;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.3); }
+  50% { box-shadow: 0 0 0 6px rgba(59, 130, 246, 0); }
+}
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+/* Push CopilotKit web inspector below the header */
+.cpk-web-inspector {
+  top: 3.5rem !important;
+}
+.console-button {
+  top: 4rem !important;
+}
+
+/* Ensure CopilotChat fills its container so built-in auto-scroll works */
+.validation-not-triggered-chat.copilotKitChat {
+  height: 100%;
+  min-height: 0;
+}
+
+/* Hide "Powered by CopilotKit" watermark and add bottom spacing */
+.validation-not-triggered-chat .poweredBy {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+
+.validation-not-triggered-chat .copilotKitInputContainer {
+  padding-bottom: 1rem;
+}
+
+/* Disabled thumb buttons styling after feedback submitted */
+.copilotKitMessageControlButton:disabled {
+  pointer-events: none !important;
+  cursor: not-allowed !important;
+}
+
+/* Hide active highlight on thumbs buttons unless feedback was actually submitted.
+   CopilotKit adds .active on click, but if the user cancels, we don't want it highlighted.
+   Only show active styling when the confirmation badge exists (feedback submitted). */
+.copilotKitMessage:not(:has(.feedback-confirmation-inline)) .copilotKitMessageControlButton.active {
+  color: inherit !important;
+  background: inherit !important;
+  opacity: 1 !important;
+}
+
+
+
+/* Green highlight for thumbs-up after feedback submitted (second-to-last button) */
+.copilotKitMessage:has(.feedback-confirmation-inline) .copilotKitMessageControlButton:nth-last-child(2).active {
+  color: #16a34a !important;
+  background: #dcfce7 !important;
+  border-radius: 6px;
+}
+
+/* Red highlight for thumbs-down after feedback submitted (last button) */
+.copilotKitMessage:has(.feedback-confirmation-inline) .copilotKitMessageControlButton:last-child.active {
+  color: #dc2626 !important;
+  background: #fee2e2 !important;
+  border-radius: 6px;
+}
+
+/* Inline feedback confirmation animation */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Ensure feedback confirmation appears below the hover controls */
+.feedback-confirmation-inline {
+  position: relative;
+  z-index: 1;
+  margin-top: 28px !important;
+  clear: both;
+}
+
+.askops-screen{
+  height: 83vh !important;
+}
+
+:root {
+  --lumen-navy: #0B2942;
+  --lumen-teal: #006B8F;
+  --lumen-orange: #E05A14;
+  --lumen-green: #00A651;
+  --lumen-red: #C0392B;
+  --lumen-amber: #E8A020;
+  --lumen-sky: #00A0C6;
+  --lumen-bg: #F5F6F8;
+  --lumen-surface: #FFFFFF;
+  --lumen-border: #E8EDF2;
+  --lumen-muted: #64748B;
+  --lumen-text: #1A2533;
+}
+
+.kpi-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 18px 16px 14px;
+  border: 1px solid var(--lumen-border);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kpi-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+
+.kpi-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+}
+
+.kpi-card.orange::before { background: var(--lumen-orange); }
+.kpi-card.green::before { background: var(--lumen-green); }
+.kpi-card.red::before { background: var(--lumen-red); }
+.kpi-card.amber::before { background: var(--lumen-amber); }
+.kpi-card.teal::before { background: var(--lumen-teal); }
+.kpi-card.navy::before { background: var(--lumen-navy); }
+.kpi-card.sky::before { background: var(--lumen-sky); }
+
+.ticker-content {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  animation: tickerScroll 60s linear infinite;
+}
+
+.ticker-content:hover { animation-play-state: paused; }
+
+@keyframes tickerScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.action-card {
+  background: #fff;
+  border-radius: 10px;
+  border: 1px solid var(--lumen-border);
+  padding: 14px 16px;
+  border-left: 4px solid;
+  transition: transform 0.15s ease;
+}
+
+.action-card:hover { transform: translateX(2px); }
+.action-card.critical { border-left-color: var(--lumen-red); }
+.action-card.high { border-left-color: var(--lumen-amber); }
+.action-card.medium { border-left-color: var(--lumen-teal); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.badge-critical { background: #FDECEA; color: var(--lumen-red); }
+.badge-high { background: #FEF3E2; color: #C07000; }
+.badge-medium { background: #E0F4F8; color: var(--lumen-teal); }
+.badge-success { background: #E8F5E9; color: var(--lumen-green); }
+.badge-info { background: #EEF2F7; color: var(--lumen-navy); }
+
+.insight-bubble {
+  background: #F8FAFB;
+  border-radius: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--lumen-border);
+  border-left: 3px solid;
+  transition: transform 0.15s;
+}
+
+.insight-bubble:hover { transform: translateX(2px); }
+.insight-bubble.positive { border-left-color: var(--lumen-green); }
+.insight-bubble.warning { border-left-color: var(--lumen-red); }
+.insight-bubble.info { border-left-color: var(--lumen-teal); }
+
+.lumen-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.lumen-table thead tr { background: var(--lumen-navy); }
+.lumen-table thead th {
+  padding: 8px 10px;
+  color: rgba(255,255,255,0.85);
+  font-weight: 700;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lumen-table tbody tr { border-bottom: 1px solid #F0F4F8; transition: background 0.1s; }
+.lumen-table tbody tr:hover { background: #F8FAFC; }
+.lumen-table tbody td { padding: 7px 10px; text-align: right; color: var(--lumen-text); }
+.lumen-table tfoot tr { background: #EEF2F7; font-weight: 700; font-size: 11px; }
+.lumen-table tfoot td { padding: 7px 10px; text-align: right; }
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2ECC71;
+  animation: livePulse 2s infinite;
+}
+
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 rgba(46,204,113,0.5); }
+  70% { box-shadow: 0 0 0 6px rgba(46,204,113,0); }
+  100% { box-shadow: 0 0 0 0 rgba(46,204,113,0); }
+}
+
+.section-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--lumen-muted);
+  margin-bottom: 10px;
+}

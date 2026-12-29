@@ -1,0 +1,84 @@
+/* ── DisconnectOrderWidget animations ── */
+
+@keyframes dow-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes dow-ping-slow {
+  0%   { transform: scale(1); opacity: 0.5; }
+  75%, 100% { transform: scale(1.6); opacity: 0; }
+}
+
+@keyframes dow-fade-slide-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes dow-dot-bounce {
+  0%, 80%, 100% { transform: scale(0); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes dow-indeterminate {
+  0%   { left: -35%; width: 35%; }
+  60%  { left: 100%; width: 35%; }
+  100% { left: 100%; width: 0%; }
+}
+
+/* Pulsing orb rings */
+.dow-ping-ring {
+  animation: dow-ping-slow 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.dow-ping-ring-delayed {
+  animation: dow-ping-slow 2s cubic-bezier(0, 0, 0.2, 1) infinite 0.4s;
+}
+
+/* Phase text entrance */
+.dow-phase-text {
+  animation: dow-fade-slide-in 0.4s ease-out;
+}
+
+/* Progress bar  */
+.dow-progress-bar {
+  background: linear-gradient(90deg, #f59e0b, #f97316);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
+}
+
+.dow-progress-indeterminate {
+  position: relative;
+  width: 35%;
+  animation: dow-indeterminate 1.5s ease-in-out infinite;
+}
+
+/* Step dot status colors */
+.dow-step-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transition: background-color 0.3s;
+}
+.dow-dot-completed  { background-color: #34d399; }
+.dow-dot-error      { background-color: #f87171; }
+.dow-dot-processing { background-color: #f59e0b; animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+.dow-dot-waiting    { background-color: #e2e8f0; }
+
+/* Dot loader */
+.dow-dot-loader {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  margin-left: 4px;
+}
+.dow-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: currentColor;
+  animation: dow-dot-bounce 1.4s ease-in-out infinite;
+}
+
+/* Card enter animation */
+.dow-card-enter {
+  animation: dow-fade-slide-in 0.5s ease-out;
+}

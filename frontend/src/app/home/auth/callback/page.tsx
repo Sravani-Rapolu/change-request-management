@@ -1,0 +1,1 @@
+export { default } from "@/app/askops-auth/callback/page";

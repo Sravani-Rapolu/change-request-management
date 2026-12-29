@@ -1,0 +1,1172 @@
+name: Run Node.js CI/CD
+on:
+  pull_request:
+    branches:
+      - nonprod
+      - development
+      - nonprod-askops
+      - main
+      - prod-askops
+  push:
+    branches:
+      - nonprod
+      - development
+      - nonprod-askops
+      - prod-askops
+      - main
+
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy to (development, nonprod, nonprod-askops, prod-askops, prod)'
+        required: true
+        type: choice
+        options:
+          - development
+          - nonprod
+          - nonprod-askops
+          - prod-askops
+          - prod
+  workflow_call:
+    inputs:
+      environment:
+        description: 'Environment to deploy to'
+        required: false
+        type: string
+
+run-name: "CI Run"
+permissions:
+  issues: write
+  pull-requests: write
+  contents: write
+  actions: write
+  checks: write
+  deployments: write
+  security-events: write
+  id-token: write
+  statuses: write
+  packages: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+ projectName: 'ent-mcp-hub-ui'
+ NODE_VERSION: '20.20.2'
+ PACKAGE_MANAGER: 'npm'
+ debug: 'true'
+ dockerRegistry: 'nexusprod.corp.intranet:4567'
+ masterBranch: main
+ prodBranch: main
+  # normalized "inputs" as envs for direct use
+ INPUT_WORKING_DIRECTORY: '.'
+ INPUT_DEBUG: 'true'
+ INPUT_BUILD_COMMAND: 'run build:dev'
+ INPUT_BUILD_OUTPUT_DIR: '.next'
+ INPUT_MIN_COVERAGE_PERCENT: '50'
+ INPUT_OIDC_TOKEN_ARTIFACT: 'oidc-token'
+ TARGET_ENVIRONMENT: ${{ inputs.environment || github.event.inputs.environment || '' }}
+
+jobs:
+  setup:
+    runs-on:
+      group: 'CCOE-ONPREM-AZURE'
+    outputs:
+      project_mal: ${{ steps.setup.outputs.project_mal }}
+      environment: ${{ steps.override-env.outputs.environment || steps.setup.outputs.environment }}
+      branch_name: ${{ steps.setup.outputs.branch_name }}
+      oidc_token_artifact_full: ${{ steps.setup.outputs.oidc_token_artifact_full }}
+      approval-environment: ${{ steps.override-env.outputs.approval-environment || steps.setup.outputs.approval-environment }}
+      should_skip_deployment: ${{ steps.setup.outputs.should_skip_deployment }}
+      encrypted_devops_secrets: ${{ steps.get-secret.outputs.encrypted-secrets-json }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: ${{ github.event.repository.name }}
+      - name: Generate GitHub App Token
+        id: generate-token
+        uses: actions/create-github-app-token@67e27a7eb7db372a1c61a7f9bdab8699e9ee57f7 #v1.11.3
+        with:
+          app-id: ${{ secrets.GASL_UMI_ID }}
+          private-key: ${{ secrets.GASL_UMI_PK }}
+          owner: ${{ github.repository_owner }}
+          repositories: |
+            gasl-umi
+      - name: Invoke get-devops-secret action
+        id: get-secret
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/get-devops-secret@d4ac57c12224b475e5a7e131a182d6759f24ade4 #v3.6.0
+        with:
+          github-token: ${{ steps.generate-token.outputs.token }}
+          secret-names: 'gasl-docker-login-password,gasl-docker-login-user,gasl-gh-token,gasl-reader-app-id,gasl-reader-app-key,gasl-nexus-npm-token,gasl-npm-app-key,gasl-npm-app-id,gasl-nexus-npm-token-ro'
+          decode-base64: 'true'
+          gpg-encrypt-output: 'true'
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+          verbose: 'false'
+
+      - name: Workflow Setup
+        id: setup
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/workflow-setup@9b2fb281a20950deabf3b174ff86059d9c88f05a #v4.7.1
+        with:
+          event-name: ${{ github.event_name }}
+          ref: ${{ github.ref }}
+          pr-source-branch: ${{ github.head_ref }}
+          pr-target-branch: ${{ github.base_ref }}
+          repo-default-branch: ${{ github.event.repository.default_branch }}
+          event-inputs-environment: ${{ env.TARGET_ENVIRONMENT }}
+          repository-owner: ${{ github.repository_owner }}
+          repository-name: ${{ github.event.repository.name }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          default-pr-environment: ${{ vars.DEFAULT_PR_ENVIRONMENT || '' }}
+          default-push-environment: ${{ vars.DEFAULT_PUSH_ENVIRONMENT || '' }}
+          skip-test-on-main-merge: ${{ vars.SKIP_TEST_ON_MAIN_MERGE || 'false' }}
+          custom-test-branch-patterns: ${{ vars.CUSTOM_TEST_BRANCH_PATTERNS || 'test' }}
+          branch-name: ${{ vars.BRANCH_NAME }}
+          app-id: ${{ env.SECRET_GASL_READER_APP_ID }}
+          private-key: ${{ env.SECRET_GASL_READER_APP_KEY }}
+          unique-id: ${{ github.run_id }}
+          oidc_token_artifact: 'oidc-token'
+      
+      - name: Override Environment
+        id: override-env
+        run: |
+          set -euo pipefail
+
+          SELECTED_ENV="${{ steps.setup.outputs.environment }}"
+          APPROVAL_ENV="${{ steps.setup.outputs.approval-environment }}"
+          BRANCH="${{ github.ref_name }}"
+          MANUAL_INPUT="${{ github.event.inputs.environment }}"
+          EVENT="${{ github.event_name }}"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            TARGET_BRANCH="${{ github.base_ref }}"
+          else
+            TARGET_BRANCH="${{ github.ref_name }}"
+          fi
+          
+          echo "Original environment: $SELECTED_ENV"
+
+          case "$SELECTED_ENV" in
+            development|nonprod|nonprod-askops|prod-askops|prod)
+              ;;
+            ""|dev)
+              ;;
+            *)
+              echo "::warning::Unsupported environment from setup ('$SELECTED_ENV'). Falling back to branch mapping using '$TARGET_BRANCH'."
+              SELECTED_ENV=""
+              ;;
+          esac
+
+          if [ -z "$MANUAL_INPUT" ] || [ -z "$SELECTED_ENV" ] || [ "$SELECTED_ENV" = "dev" ] || [ "$SELECTED_ENV" = "test" ] || [ "$SELECTED_ENV" = "staging" ] || [ "$SELECTED_ENV" = "qa" ]; then
+            case "$TARGET_BRANCH" in
+              development)
+                SELECTED_ENV="development"
+                ;;
+              nonprod)
+                SELECTED_ENV="nonprod"
+                ;;
+              nonprod-askops)
+                SELECTED_ENV="nonprod-askops"
+                ;;
+              prod-askops)
+                SELECTED_ENV="prod-askops"
+                ;;
+              prod|main)
+                SELECTED_ENV="prod"
+                ;;
+              *)
+                echo "::error::Unsupported branch for deployment mapping: $TARGET_BRANCH"
+                exit 1
+                ;;
+            esac
+          fi
+
+          case "$SELECTED_ENV" in
+            prod|prod-askops)
+              APPROVAL_ENV="need-approval"
+              ;;
+            development|nonprod|nonprod-askops)
+              APPROVAL_ENV="auto-approved"
+              ;;
+            *)
+              echo "::error::Unsupported environment after mapping: $SELECTED_ENV"
+              exit 1
+              ;;
+          esac
+
+          echo "Keeping environment: $SELECTED_ENV"
+          echo "environment=$SELECTED_ENV" >> $GITHUB_OUTPUT
+          echo "approval-environment=$APPROVAL_ENV" >> $GITHUB_OUTPUT
+          
+          echo "Final environment: $SELECTED_ENV"
+          echo "Final approval environment: $APPROVAL_ENV"
+
+  pr-docker-build:
+    name: PR Docker Build
+    needs: setup
+    if: ${{ github.event_name == 'pull_request' && needs.setup.result == 'success' }}
+    runs-on:
+      group: 'CCOE-ONPREM-AZURE'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Decrypt shared npm credentials
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/decrypt-secrets@01451a3e786f327f06e267d1bd9123dd851a5263 # v1.6.0
+        with:
+          encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Validate Docker image
+        env:
+          NPM_TOKEN: ${{ env.SECRET_GASL_NEXUS_NPM_TOKEN }}
+          NPM_APP_ID: ${{ env.SECRET_GASL_NPM_APP_ID }}
+          NPM_APP_KEY: ${{ env.SECRET_GASL_NPM_APP_KEY }}
+        run: |
+          set -euo pipefail
+          docker build \
+            --build-arg BUILD_COMMAND=build:dev \
+            --build-arg NPM_TOKEN="${NPM_TOKEN}" \
+            --build-arg NPM_APP_ID="${NPM_APP_ID}" \
+            --build-arg NPM_APP_KEY="${NPM_APP_KEY}" \
+            --build-arg NEXT_PUBLIC_AZURE_SSO_CLIENT_ID="pr-build-validation" \
+            --build-arg NEXT_PUBLIC_AZURE_TENANT_ID="pr-build-validation" \
+            --build-arg NEXT_PUBLIC_AZURE_AUTHORITY="https://login.microsoftonline.com/pr-build-validation" \
+            --build-arg NEXT_PUBLIC_AZURE_REDIRECT_URI="http://localhost:8000/auth/callback" \
+            --build-arg NEXT_PUBLIC_API_URL="http://localhost:8000" \
+            --tag "ent-mcp-hub-ui:pr-${{ github.event.pull_request.number }}" \
+            .
+
+  authorize-prod-only:
+    needs: setup
+    if: ${{ github.event_name != 'pull_request' }}
+    environment: ${{ needs.setup.outputs.approval-environment }}
+    runs-on:
+      group: 'CCOE-ONPREM-AZURE'
+    outputs:
+      approver: ${{ steps.set-approver.outputs.approver }}
+    env:
+      environment: ${{ needs.setup.outputs.environment }}
+      approvalEnvironment: ${{ needs.setup.outputs.approval-environment }}
+      repositoryOwner: ${{ github.repository_owner }}
+      repositoryName: ${{ github.event.repository.name }}
+      github_run_id: ${{ github.run_id }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 #v4.2.2
+      - name: Decrypt all shared secrets
+        # uses: ./.github/actions/decrypt-secrets
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/decrypt-secrets@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.6.0
+        id: decrypt-secrets
+        with:
+          encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+      - name: Authorize
+        run: |
+          echo "Authorizing workflow for environment: $environment"
+          echo "Approval environment: $approvalEnvironment"
+      - name: Set Approver
+        id: set-approver
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "Debug: repositoryOwner=$repositoryOwner, repositoryName=$repositoryName, github_run_id=$github_run_id, approvalEnvironment=$approvalEnvironment, environment=$environment"
+          if [ -z "$GITHUB_TOKEN" ]; then
+            echo "::error::GITHUB_TOKEN is empty or not set"
+            exit 1
+          fi
+          if [ "$approvalEnvironment" = "auto-approved" ]; then
+            echo "Auto-approved environment, setting approver to github-actions"
+            echo "approver=github-actions" >> $GITHUB_OUTPUT
+          elif [ "$approvalEnvironment" = "need-approval" ]; then
+            echo "Checking for human approver for production environment"
+            URL="https://api.github.com/repos/$repositoryOwner/$repositoryName/actions/runs/$github_run_id/approvals"
+            echo "Calling API: $URL"
+            RESPONSE=$(curl -gf -s -w "%{http_code}" -H "Authorization: token $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" "$URL" 2> curl_error.log)
+            if [ -s curl_error.log ]; then
+              echo "curl error: $(cat curl_error.log)"
+              echo "::error::curl failed to fetch approvals for run $github_run_id"
+              exit 1
+            fi
+            HTTP_STATUS=$(echo "$RESPONSE" | tail -n1)
+            BODY=$(echo "$RESPONSE" | sed '$d')
+            echo "HTTP Status: $HTTP_STATUS"
+            echo "Response Body: $BODY"
+            if [ "$HTTP_STATUS" -ne 200 ]; then
+              echo "Error: Failed to fetch approvals (HTTP Status: $HTTP_STATUS)"
+              echo "::error::Failed to fetch approvals for run $github_run_id"
+              echo "approver=none" >> $GITHUB_OUTPUT
+              exit 1
+            fi
+            APPROVER=$(echo "$BODY" | jq -r '.[0].user.login // "none"')
+            if [ "$APPROVER" = "none" ]; then
+              echo "Warning: No approver found for production run $github_run_id"
+              echo "::warning::No approver found for production environment"
+              echo "approver=none" >> $GITHUB_OUTPUT
+            else
+              echo "Approver found: $APPROVER"
+              echo "approver=$APPROVER" >> $GITHUB_OUTPUT
+            fi
+          else
+            echo "Error: Invalid approvalEnvironment value: $approvalEnvironment"
+            echo "::error::Invalid approvalEnvironment value"
+            exit 1
+          fi
+  linting:
+    needs: setup
+    runs-on:
+      group: 'CCOE-ONPREM-AZURE'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 #v4.2.2
+        with:
+          fetch-depth: 0
+    
+
+      - name: Decrypt all shared secrets
+        # uses: ./.github/actions/decrypt-secrets
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/decrypt-secrets@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.6.0
+        id: decrypt-secrets
+        with:
+          encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+      - name: Install Dependencies
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/npm-wrapper@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.7.0
+        with:
+          command: 'install --legacy-peer-deps'
+          gh-token: ${{ env.SECRET_GASL_GH_TOKEN }}
+          working-directory: ${{ env.INPUT_WORKING_DIRECTORY }}
+          debug: ${{ env.INPUT_DEBUG }}
+          private-npm-token: ${{ env.GASL_NEXUS_NPM_TOKEN }}
+
+      - name: Run Linting
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/npm-wrapper@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.7.0
+        with:
+          command: "run lint"
+          gh-token: ${{ env.SECRET_GASL_GH_TOKEN }}
+          working-directory: ${{ env.INPUT_WORKING_DIRECTORY }}
+          debug: ${{ env.INPUT_DEBUG }}
+          private-npm-token: ${{ env.GASL_NEXUS_NPM_TOKEN }}
+        continue-on-error: true
+
+      - name: Run Prettier Checker
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/npm-wrapper@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.7.0
+        with:
+          command: "run prettier:check"
+          gh-token: ${{ env.SECRET_GASL_GH_TOKEN }}
+          working-directory: ${{ env.INPUT_WORKING_DIRECTORY }}
+          debug: ${{ env.INPUT_DEBUG }}
+          private-npm-token: ${{ env.GASL_NEXUS_NPM_TOKEN }}
+        continue-on-error: true
+
+      - name: Run Super Linter
+        id: super-linter
+        uses: super-linter/super-linter/slim@61abc07d755095a68f4987d1c2c3d1d64408f1f9 #v8.5.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LINTER_RULES_PATH: .
+          IGNORE_GITIGNORED_FILES: true
+          ENABLE_GITHUB_ACTIONS_STEP_SUMMARY: true
+          SAVE_SUPER_LINTER_OUTPUT: true
+          SAVE_SUPER_LINTER_SUMMARY: true
+          STRIP_DEFAULT_WORKSPACE_FOR_REGEX: 'true'
+          FILTER_REGEX_EXCLUDE: '(^|/)node_modules/'
+          VALIDATE_JAVASCRIPT_PRETTIER: true
+          VALIDATE_JAVASCRIPT_STANDARD: true
+        continue-on-error: true
+
+  quality-gate:
+    needs: setup
+    if: ${{ !( (github.event_name == 'push' && (github.ref_name == 'nonprod-askops' || github.ref_name == 'prod-askops')) || (github.event_name == 'pull_request' && github.base_ref == 'prod-askops') ) }}
+    runs-on:
+      group: 'CCOE-ONPREM-AZURE'
+    env:
+      MIN_FUNCTION_COVERAGE: '80'
+      MIN_LINE_COVERAGE: '80'
+      MIN_STATEMENT_COVERAGE: '80'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 #v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Decrypt all shared secrets
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/decrypt-secrets@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.6.0
+        id: decrypt-secrets
+        with:
+          encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+      - name: Install Dependencies
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/npm-wrapper@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.7.0
+        with:
+          command: 'install --legacy-peer-deps'
+          gh-token: ${{ env.SECRET_GASL_GH_TOKEN }}
+          working-directory: ${{ env.INPUT_WORKING_DIRECTORY }}
+          debug: ${{ env.INPUT_DEBUG }}
+          private-npm-token: ${{ env.GASL_NEXUS_NPM_TOKEN }}
+
+      - name: Run Unit Tests With Coverage
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/npm-wrapper@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.7.0
+        with:
+          command: 'run test -- --runInBand --coverage --coverageReporters=json-summary --coverageReporters=text --coverageThreshold="{\"global\":{\"lines\":0,\"statements\":0,\"branches\":0,\"functions\":0}}"'
+          gh-token: ${{ env.SECRET_GASL_GH_TOKEN }}
+          working-directory: ${{ env.INPUT_WORKING_DIRECTORY }}
+          debug: ${{ env.INPUT_DEBUG }}
+          private-npm-token: ${{ env.GASL_NEXUS_NPM_TOKEN }}
+
+      - name: Module-wise Coverage Report
+        if: always()
+        run: |
+          set -euo pipefail
+          SUMMARY_PATH="${{ env.INPUT_WORKING_DIRECTORY }}/coverage/coverage-summary.json"
+          MIN_PCT="${MIN_LINE_COVERAGE}"
+          REPORT_PATH="${{ env.INPUT_WORKING_DIRECTORY }}/coverage/module-coverage.md"
+          CHANGED_FILES_PATH="${{ env.INPUT_WORKING_DIRECTORY }}/coverage/changed-files.txt"
+          mkdir -p "$(dirname "$REPORT_PATH")"
+
+          BASE_SHA="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            git diff --name-only "$BASE_SHA" HEAD > "$CHANGED_FILES_PATH"
+          else
+            git diff --name-only HEAD~1 HEAD > "$CHANGED_FILES_PATH"
+          fi
+
+          if [ ! -f "$SUMMARY_PATH" ]; then
+            echo "## Module-wise Coverage" > "$REPORT_PATH"
+            echo "Coverage summary was not generated." >> "$REPORT_PATH"
+            cat "$REPORT_PATH" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const summary = JSON.parse(fs.readFileSync(process.argv[1], 'utf8'));
+            const minPct = parseFloat(process.argv[2]);
+            const reportPath = process.argv[3];
+            const changedFilesPath = process.argv[4];
+            const changedFiles = fs.readFileSync(changedFilesPath, 'utf8').split(/\r?\n/).filter(Boolean);
+            const modules = {
+              'app/askops': 'src/app/askops',
+              'modules/disconnect': 'src/modules/disconnect',
+              'modules/im-change-ui': 'src/modules/im-change-ui',
+              'modules/network-planning': 'src/modules/network-planning',
+              'shared': 'src/shared',
+              'modules/agent-catalog': 'src/modules/agent-catalog',
+              'modules/inventory': 'src/modules/inventory',
+            };
+            const totals = {};
+            for (const key of Object.keys(modules)) totals[key] = { lines: 0, coveredLines: 0, statements: 0, coveredStatements: 0 };
+
+            for (const [file, data] of Object.entries(summary)) {
+              if (file === 'total') continue;
+              const normalized = file.split(path.sep).join('/');
+              for (const [key, prefix] of Object.entries(modules)) {
+                if (normalized.includes(prefix + '/') || normalized.endsWith(prefix)) {
+                  totals[key].lines += data.lines.total;
+                  totals[key].coveredLines += data.lines.covered;
+                  totals[key].statements += data.statements.total;
+                  totals[key].coveredStatements += data.statements.covered;
+                  break;
+                }
+              }
+            }
+
+            let failed = false;
+            const report = [
+              '## Module-wise Coverage',
+              '',
+              '| Module | Changed | Lines | Statements | Status |',
+              '| --- | --- | ---: | ---: | --- |',
+            ];
+            console.log('Module-wise coverage:');
+            for (const [key, t] of Object.entries(totals)) {
+              const prefix = modules[key];
+              const changed = changedFiles.some((file) => file === prefix || file.startsWith(prefix + '/'));
+              if (t.lines === 0) {
+                console.log(\`  \${key}: no covered files found, skipping\`);
+                report.push(\`| \${key} | \${changed ? 'yes' : 'no'} | n/a | n/a | No files |\`);
+                continue;
+              }
+              const linePct = (t.coveredLines / t.lines) * 100;
+              const stmtPct = (t.coveredStatements / t.statements) * 100;
+              const status = linePct >= minPct ? 'OK' : 'BELOW THRESHOLD';
+              console.log(\`  \${key}: lines \${linePct.toFixed(2)}%, statements \${stmtPct.toFixed(2)}% (min \${minPct}%) - \${status}\`);
+              report.push(\`| \${key} | \${changed ? 'yes' : 'no'} | \${linePct.toFixed(2)}% | \${stmtPct.toFixed(2)}% | \${changed ? status : 'Report only'} |\`);
+              if (changed && linePct < minPct) failed = true;
+            }
+
+            fs.writeFileSync(reportPath, report.join('\\n') + '\\n');
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report.join('\\n') + '\\n');
+            }
+
+            if (failed) {
+              console.log('::error::Changed module coverage is below the required threshold');
+              process.exit(1);
+            }
+          " "$SUMMARY_PATH" "$MIN_PCT" "$REPORT_PATH" "$CHANGED_FILES_PATH"
+
+      - name: Upload Module-wise Coverage Report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 #v4.6.2
+        with:
+          name: module-coverage-report
+          path: ${{ env.INPUT_WORKING_DIRECTORY }}/coverage/module-coverage.md
+          if-no-files-found: ignore
+
+
+  parity-gate:
+    needs: setup
+    if: ${{ !( (github.event_name == 'push' && (github.ref_name == 'nonprod-askops' || github.ref_name == 'prod-askops')) || (github.event_name == 'pull_request' && (github.base_ref == 'nonprod-askops' || github.base_ref == 'prod-askops')) ) }}
+    runs-on:
+      group: 'CCOE-ONPREM-AZURE'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 #v4.2.2
+
+      - name: Verify Runtime Parity Against nonprod
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin nonprod:refs/remotes/origin/nonprod
+
+          node <<'NODE'
+          const { execFileSync, spawnSync } = require('node:child_process');
+          const { readFileSync } = require('node:fs');
+
+          const files = [
+            ['src/components/KPICards.tsx', 'src/modules/disconnect/components/KPICards.tsx'],
+            ['src/lib/httpClient.ts', 'src/modules/disconnect/utils/httpClient.ts'],
+          ];
+          const normalize = (source) => source
+            .replace(/\r\n/g, '\n')
+            .replaceAll('"@/store"', '"@disconnect/store"')
+            .replaceAll('"@/types"', '"@disconnect/types"');
+
+          let failed = false;
+          for (const [legacyPath, currentPath] of files) {
+            const relocatedRef = `origin/nonprod:${currentPath}`;
+            const baselinePath = spawnSync('git', ['cat-file', '-e', relocatedRef]).status === 0
+              ? currentPath
+              : legacyPath;
+            const baseline = execFileSync('git', ['show', `origin/nonprod:${baselinePath}`], { encoding: 'utf8' });
+            const current = readFileSync(currentPath, 'utf8');
+
+            if (normalize(baseline) !== normalize(current)) {
+              console.error(`::error file=${currentPath}::Runtime parity drift detected vs nonprod:${baselinePath}`);
+              failed = true;
+            } else {
+              console.log(`Parity OK: ${currentPath}`);
+            }
+          }
+
+          if (failed) {
+            console.error('::error::One or more runtime files differ from nonprod');
+            process.exit(1);
+          }
+          NODE
+
+  # build:
+  #   environment: ${{ needs.setup.outputs.environment }}
+  #   runs-on:
+  #     group: 'CCOE-ONPREM-AZURE'
+  #   needs: [setup, linting]
+
+  #   steps:
+  #     - name: Checkout code
+  #       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 #v4.2.2
+
+    
+
+  #     - name: Decrypt all shared secrets
+  #       # uses: ./.github/actions/decrypt-secrets
+  #       uses: CenturyLink/gasl-github-shared-library/.github/actions/decrypt-secrets@4c8a461eda2d3d2f3d823c8e75c1062ce0e1351b #v1.0.1
+  #       id: decrypt-secrets
+  #       with:
+  #         encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+  #         gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+  #     - name: Setup Node.js
+  #       uses: actions/setup-node@v4
+  #       with:
+  #         node-version: ${{ env.NODE_VERSION }}
+  #         cache: 'npm'
+  #         cache-dependency-path: ${{ env.INPUT_WORKING_DIRECTORY }}/package-lock.json
+
+  # #     - name: Prepare npm auth
+  #       run: |
+  #         set -e
+  #         NPMRC="$GITHUB_WORKSPACE/.npmrc"
+  #         echo "Using npmrc: $NPMRC"
+  #         if [ -n "${NEXUS_NPM_TOKEN}" ]; then
+  #           echo "//nexusprod.corp.intranet:8443/repository/npm-group/:_authToken=${NEXUS_NPM_TOKEN}" > "$NPMRC"
+  #           echo "always-auth=true" >> "$NPMRC"
+  #           echo "registry=https://nexusprod.corp.intranet:8443/repository/npm-group/" >> "$NPMRC"
+  #           echo "audit=false" >> "$NPMRC"
+  #           echo "Wrote npm auth to $NPMRC"
+  #         else
+  #           echo "NEXUS_NPM_TOKEN not set; skipping npm auth setup"
+  #         fi
+  #         if [ -n "${NEXUS_APP_ID}" ] && [ -n "${NEXUS_APP_KEY}" ]; then
+  #           AUTH_B64=$(printf "%s:%s" "$NEXUS_APP_ID" "$NEXUS_APP_KEY" | base64 -w0 2>/dev/null || printf "%s:%s" "$NEXUS_APP_ID" "$NEXUS_APP_KEY" | base64)
+  #           echo "//nexusprod.corp.intranet:8443/repository/npm-group/:_auth=${AUTH_B64}" >> "$NPMRC"
+  #           echo "Added BASIC auth fallback to .npmrc"
+  #         fi
+  #       env:
+  #         NEXUS_NPM_TOKEN: ${{ env.SECRET_GASL_NEXUS_NPM_TOKEN }}
+  #         NEXUS_APP_ID: ${{ env.SECRET_GASL_NPM_APP_ID }}
+  #         NEXUS_APP_KEY: ${{ env.SECRET_GASL_NPM_APP_KEY }}
+
+    
+
+  #     - name: Install Dependencies (npm-wrapper)
+  #       uses: CenturyLink/gasl-github-shared-library/.github/actions/npm-wrapper@22fe97e9c5debe385d0c0a020f4a623d2508bb1c # v1.1.2
+  #       with:
+  #         command: 'install --legacy-peer-deps'
+  #         private-npm-token: ${{ env.GASL_NEXUS_NPM_TOKEN }}
+  #         gh-token: ${{ env.SECRET_GASL_GH_TOKEN }}
+  #         working-directory: ${{ env.INPUT_WORKING_DIRECTORY }}
+  #         debug: ${{ env.INPUT_DEBUG }}
+  #       env:
+  #         NPM_CONFIG_USERCONFIG: ${{ github.workspace }}/.npmrc
+
+    
+
+  #     - name: Build Application
+  #     
+  #       uses: CenturyLink/gasl-github-shared-library/.github/actions/npm-wrapper@22fe97e9c5debe385d0c0a020f4a623d2508bb1c #v1.1.2
+  #       with:
+  #         command: ${{ env.INPUT_BUILD_COMMAND }}
+  #         private-npm-token: ${{ env.GASL_NEXUS_NPM_TOKEN }}
+  #         gh-token: ${{ env.SECRET_GASL_GH_TOKEN }}
+  #         debug: ${{ env.INPUT_DEBUG }}
+  #         working-directory: ${{ env.INPUT_WORKING_DIRECTORY }}
+  #       env:
+  #         NPM_CONFIG_USERCONFIG: ${{ github.workspace }}/.npmrc
+
+  #     - name: Verify Build Output
+  #       env:
+  #         INPUT_WORKING_DIRECTORY: ${{ env.INPUT_WORKING_DIRECTORY }}
+  #         INPUT_BUILD_OUTPUT_DIR: ${{ env.INPUT_BUILD_OUTPUT_DIR }}
+  # #       run: |
+  #         cd "$INPUT_WORKING_DIRECTORY"
+  #         echo "=== Next.js Build Output Verification ==="
+  #         
+  #         # Check for .next directory
+  #         if [ -d "$INPUT_BUILD_OUTPUT_DIR" ]; then
+  #           echo "✅ Build directory exists: $INPUT_BUILD_OUTPUT_DIR"
+  #           echo "📁 Contents:"
+  #           ls -la "$INPUT_BUILD_OUTPUT_DIR"
+  #         else
+  #           echo "❌ Build directory not found: $INPUT_BUILD_OUTPUT_DIR"
+  #           echo "  Available directories:"
+  #           ls -la
+  #           exit 1
+  #         fi
+  #         
+  #         # Check for Next.js standalone output
+  #         if [ -d "$INPUT_BUILD_OUTPUT_DIR/standalone" ]; then
+  #           echo "✅ Standalone build directory exists: $INPUT_BUILD_OUTPUT_DIR/standalone"
+  #           echo "📁 Standalone contents:"
+  #           ls -la "$INPUT_BUILD_OUTPUT_DIR/standalone"
+  #           echo " 📊 Standalone size:"
+  #           du -sh "$INPUT_BUILD_OUTPUT_DIR/standalone"
+  #         else
+  #           echo "❌ Standalone build directory not found: $INPUT_BUILD_OUTPUT_DIR/standalone"
+  #           exit 1
+  #         fi
+  #         
+  #         # Check for Next.js static output
+  #         if [ -d "$INPUT_BUILD_OUTPUT_DIR/static" ]; then
+  #           echo "✅ Static build directory exists: $INPUT_BUILD_OUTPUT_DIR/static"
+  #           echo "📁 Static contents:"
+  #           ls -la "$INPUT_BUILD_OUTPUT_DIR/static"
+  #           echo "📊 Static size:"
+  #           du -sh "$INPUT_BUILD_OUTPUT_DIR/static"
+  #         else
+  #           echo "❌ Static build directory not found: $INPUT_BUILD_OUTPUT_DIR/static"
+  #           exit 1
+  #         fi
+  #         
+  #         echo "✅ Next.js build verification completed successfully"
+  # #     - name: Package Build
+  #       env:
+  #         INPUT_WORKING_DIRECTORY: ${{ env.INPUT_WORKING_DIRECTORY }}
+  #         INPUT_BUILD_OUTPUT_DIR: ${{ env.INPUT_BUILD_OUTPUT_DIR }}
+  #       run: |
+  #         cd "$INPUT_WORKING_DIRECTORY"
+  #         echo "📦 Packaging Next.js build output..."
+  #         echo "Including: $INPUT_BUILD_OUTPUT_DIR/standalone and $INPUT_BUILD_OUTPUT_DIR/static"
+  #         tar -czf dist-app.tar.gz "$INPUT_BUILD_OUTPUT_DIR"
+  #         echo "📦 Created build package: dist-app.tar.gz"
+  #         ls -la dist-app.tar.gz
+  #     - name: Upload Build Artifact
+  #       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 #v4.6.2
+  #       with:
+  #         name: NEXTJS_BUILD_APP
+  #         path: ${{ env.INPUT_WORKING_DIRECTORY }}/dist-app.tar.gz
+  #         retention-days: 30
+
+  build-and-push-docker:
+    if: ${{ always() && github.event_name != 'pull_request' && needs.setup.result == 'success' && (needs.linting.result == 'success' || needs.linting.result == 'failure') && (needs.quality-gate.result == 'success' || needs.quality-gate.result == 'skipped') && (needs.parity-gate.result == 'success' || needs.parity-gate.result == 'skipped') }}
+    environment: ${{ needs.setup.outputs.environment }}
+    runs-on:
+      group: 'CCOE-ONPREM-AZURE'
+    needs: [setup, linting, quality-gate, parity-gate]
+    outputs:
+      image: ${{ steps.container-image.outputs.image }}
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID || vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID || vars.AZURE_TENANT_ID }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 #v4.2.2
+      
+      - name: Set ACR and Resource Group based on environment
+        id: set-acr
+        run: |
+          ENVIRONMENT="${{ needs.setup.outputs.environment }}"
+          echo "Environment: ${ENVIRONMENT}"
+          
+          if [ "$ENVIRONMENT" = "prod" ]; then
+            ACR_NAME="azuacrmcpeoprod01"
+            ACR_LOGIN_SERVER="azuacrmcpeoprod01.azurecr.io"
+            RESOURCE_GROUP="azu-rg-mcp-eo-prod-eus2-01"
+            echo "✅ Using PROD: ${ACR_NAME} in ${RESOURCE_GROUP}"
+          elif [ "$ENVIRONMENT" = "prod-askops" ]; then
+            ACR_NAME="azuacrmcpeoprod01"
+            ACR_LOGIN_SERVER="azuacrmcpeoprod01.azurecr.io"
+            RESOURCE_GROUP="azu-rg-mcp-eo-prod-eus2-01"
+            echo "✅ Using PROD-ASKOPS: ${ACR_NAME} in ${RESOURCE_GROUP}"
+          else
+            ACR_NAME="azuacrmcpeononprod01"
+            ACR_LOGIN_SERVER="azuacrmcpeononprod01.azurecr.io"
+            RESOURCE_GROUP="azu-rg-mcp-eo-nonprod-eus2-01"
+            echo "✅ Using NONPROD: ${ACR_NAME} in ${RESOURCE_GROUP}"
+          fi
+          
+          echo "ACR_NAME=${ACR_NAME}" >> "${GITHUB_ENV}"
+          echo "ACR_LOGIN_SERVER=${ACR_LOGIN_SERVER}" >> "${GITHUB_ENV}"
+          echo "ACR_REPOSITORY=ent-mcp-hub-ui" >> "${GITHUB_ENV}"
+          echo "RESOURCE_GROUP=${RESOURCE_GROUP}" >> "${GITHUB_ENV}"
+
+      - name: Decrypt all shared secrets
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/decrypt-secrets@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.6.0
+        id: decrypt-secrets
+        with:
+          encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+      - name: Azure Login
+        uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43 # v3.0.0
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Login to Azure Container Registry (Direct Token)
+        run: |
+          echo "🔐 Authenticating to ACR: ${ACR_LOGIN_SERVER}"
+          
+          # Get Azure AD access token
+          ARM_ACCESS_TOKEN=$(az account get-access-token --query accessToken -o tsv)
+          
+          # Call ACR's OAuth2 token exchange endpoint directly
+          # This bypasses all resource discovery - works directly with the registry URL
+          TOKEN_RESPONSE=$(curl -s -X POST "https://${ACR_LOGIN_SERVER}/oauth2/exchange" \
+            -H "Content-Type: application/x-www-form-urlencoded" \
+            -d "grant_type=access_token&service=${ACR_LOGIN_SERVER}&access_token=${ARM_ACCESS_TOKEN}")
+          
+          # Extract refresh token (no jq needed - using grep and sed)
+          ACR_REFRESH_TOKEN=$(echo "$TOKEN_RESPONSE" | grep -o '"refresh_token":"[^"]*"' | sed 's/"refresh_token":"\([^"]*\)"/\1/')
+          
+          if [ -z "$ACR_REFRESH_TOKEN" ]; then
+            echo "❌ Failed to get ACR refresh token"
+            echo "Response: $TOKEN_RESPONSE"
+            exit 1
+          fi
+          
+          echo "✅ Got ACR refresh token (${#ACR_REFRESH_TOKEN} chars)"
+          
+          # Login to Docker using the refresh token
+          echo "$ACR_REFRESH_TOKEN" | docker login "${ACR_LOGIN_SERVER}" \
+            --username 00000000-0000-0000-0000-000000000000 \
+            --password-stdin
+          
+          echo "✅ Successfully authenticated to ${ACR_LOGIN_SERVER}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Build Docker Image
+        env:
+          NPM_TOKEN: ${{ env.SECRET_GASL_NEXUS_NPM_TOKEN }}
+          NPM_APP_ID: ${{ env.SECRET_GASL_NPM_APP_ID }}
+          NPM_APP_KEY: ${{ env.SECRET_GASL_NPM_APP_KEY }}
+          CONTAINER_APP_FQDN: ${{ vars.CONTAINER_APP_FQDN }}
+          API_URL: ${{ vars.API_URL }}
+          CHANGE_MANAGEMENT_CLIENT_ID: ${{ vars.CHANGE_MANAGEMENT_CLIENT_ID || ((needs.setup.outputs.environment == 'prod' || needs.setup.outputs.environment == 'prod-askops') && '57b5376a-45ce-4d8c-9348-3d3ce8dcba21' || '3380782b-0814-4f5b-ae45-bb946547da94') }}
+          CHANGE_MANAGEMENT_ENV: ${{ (needs.setup.outputs.environment == 'prod' || needs.setup.outputs.environment == 'prod-askops') && 'prod' || 'nonprod' }}
+        run: |
+          echo "🐳 Building Docker image..."
+          BUILD_CMD="build:dev"
+          if [ "${{ needs.setup.outputs.environment }}" = "prod" ] || [ "${{ needs.setup.outputs.environment }}" = "prod-askops" ]; then
+            BUILD_CMD="build:prod"
+          fi
+          echo "Using build command: npm run $BUILD_CMD"
+          
+          # Build the redirect URI for Azure AD
+          REDIRECT_URI="https://${CONTAINER_APP_FQDN}/auth/callback"
+          AZURE_AUTHORITY="https://login.microsoftonline.com/${{ env.AZURE_TENANT_ID }}"
+          
+          echo "🔑 Building with Azure AD configuration:"
+          echo "   SSO Client ID: ${{ vars.AZURE_SSO_CLIENT_ID }}"
+          echo "   Tenant ID: ${{ env.AZURE_TENANT_ID }}"
+          echo "   Redirect URI: ${REDIRECT_URI}"
+          echo "   API URL: ${API_URL}"
+          
+          docker build \
+            --build-arg BUILD_COMMAND=$BUILD_CMD \
+            --build-arg NPM_TOKEN="${NPM_TOKEN}" \
+            --build-arg NPM_APP_ID="${NPM_APP_ID}" \
+            --build-arg NPM_APP_KEY="${NPM_APP_KEY}" \
+            --build-arg NEXT_PUBLIC_AZURE_SSO_CLIENT_ID="${{ vars.AZURE_SSO_CLIENT_ID }}" \
+            --build-arg NEXT_PUBLIC_AZURE_TENANT_ID="${{ env.AZURE_TENANT_ID }}" \
+            --build-arg NEXT_PUBLIC_AZURE_AUTHORITY="${AZURE_AUTHORITY}" \
+            --build-arg NEXT_PUBLIC_AZURE_REDIRECT_URI="${REDIRECT_URI}" \
+            --build-arg NEXT_PUBLIC_API_URL="${API_URL}" \
+            --build-arg NEXT_PUBLIC_CHANGE_MANAGEMENT_CLIENT_ID="${CHANGE_MANAGEMENT_CLIENT_ID}" \
+            --build-arg NEXT_PUBLIC_CHANGE_MANAGEMENT_ENV="${CHANGE_MANAGEMENT_ENV}" \
+            -t ${{ env.ACR_REPOSITORY }}:${{ env.IMAGE_TAG }} .
+          echo "✅ Docker image built successfully"
+
+      - name: Build and push image
+        id: container-image
+        run: |
+          set -euo pipefail
+          # Use the dynamically set ACR_LOGIN_SERVER and ACR_REPOSITORY from environment
+          IMAGE="${ACR_LOGIN_SERVER}/${ACR_REPOSITORY}:${GITHUB_SHA}"
+          echo "🏷️ Tagging image: ${IMAGE}"
+          docker tag ${ACR_REPOSITORY}:${IMAGE_TAG} "${IMAGE}"
+          
+          echo "📤 Pushing image to ACR..."
+          docker push "${IMAGE}"
+          echo "image=${IMAGE}" >> "${GITHUB_OUTPUT}"
+          echo "✅ Pushed ${IMAGE}"
+
+  # deploy:
+  #   runs-on:
+  #     group: 'CCOE-ONPREM-AZURE'
+  #   environment: ${{ needs.setup.outputs.environment }}
+  #   if: ${{ needs.setup.outputs.should_skip_deployment != 'true' }}
+  #   needs: [setup, build, authorize-prod-only]
+  #   env:
+  #     INPUT_AZURE_SLOT_NAME: 'production'
+  #     INPUT_STARTUP_COMMAND: 'node .next/standalone/server.js'
+  #     INPUT_ENVIRONMENT: ${{ needs.setup.outputs.environment }}
+  #     INPUT_PROJECT_MAL: ${{ needs.setup.outputs.project_mal }}
+  #     INPUT_DEBUG: 'true'
+  #   outputs:
+  #     deployment_url: ${{ steps.deploy-azure-webapp.outputs.deployment_url }}
+  #   steps:
+  #     - name: Checkout code
+  #       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 #v4.2.2
+
+  #     - name: Download gasl-github-shared-library artifact
+  #       uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 #v4.3.0
+  #       with:
+  #         name: gasl-github-shared-library
+  #         path: ./.github/actions
+
+  #     - name: Decrypt all shared secrets
+  #       uses: CenturyLink/gasl-github-shared-library/.github/actions/decrypt-secrets@4c8a461eda2d3d2f3d823c8e75c1062ce0e1351b #v1.0.1
+  #       id: decrypt-secrets
+  #       with:
+  #         encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+  #         gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+  #     - name: Download Build Artifact
+  #       uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 #v4.3.0
+  #       with:
+  #         name: NEXTJS_BUILD_APP
+  #         path: ./
+
+  #     - name: Extract Build Artifact
+  #       run: |
+  #         echo "=== Extracting Build Artifact ==="
+  #         tar -zxf dist-app.tar.gz
+  #         echo "✅ Build artifact extracted successfully"
+  #         ls -la
+  #     - name: Deploy to Azure Web App
+  #       id: deploy-azure-webapp
+  #       uses: ./.github/actions/azure-webapp-deploy
+  #       with:
+  #         azure_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  #         azure_resource_group: ${{ vars.AZURE_RESOURCE_GROUP }}
+  #         azure_webapp_name: ${{ vars.AZURE_WEBAPP_NAME }}
+  #         azure_slot_name: ${{ env.INPUT_AZURE_SLOT_NAME }}
+  #         package_path: ./${{ env.INPUT_BUILD_OUTPUT_DIR }}
+  #         startup_command: ${{ env.INPUT_STARTUP_COMMAND }}
+  #         azure_credentials: ${{ secrets.AZURE_CREDENTIALS }}
+  #         azure_client_id: ${{ secrets.AZURE_CLIENT_ID }}
+  #         azure_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+  #         publish_profile: ${{ secrets.AZURE_PUBLISH_PROFILE }}
+  #         approver: ${{ needs.authorize-prod-only.outputs.approver || github.actor }}
+  #         environment: ${{ env.INPUT_ENVIRONMENT }}
+  #         project_mal: ${{ env.INPUT_PROJECT_MAL }}
+  #         debug: ${{ env.INPUT_DEBUG }}
+
+  #     - name: Configure CORS
+  #       run: |
+  #         echo "🔧 Configuring CORS for Azure Web App..."
+  #         
+  #         # Azure CLI is already authenticated via OIDC from the deploy step
+  #         # Add CORS origins
+  #         az webapp cors add \
+  #           --name "${{ vars.AZURE_WEBAPP_NAME }}" \
+  #           --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+  #           --subscription "${{ vars.AZURE_SUBSCRIPTION_ID }}" \
+  #           --allowed-origins \
+  #             "https://app-mcp-eo-admin-nonprod-01.azurewebsites.net" \
+  #             "https://app-mcp-eo-api-nonprod-01.azurewebsites.net" \
+  #             "https://api-test1.test.intranet" \
+  #             "https://api-test2.test.intranet" \
+  #             "https://api-test3.test.intranet" \
+  #             "https://api-test4.test.intranet" \
+  #             "http://localhost:3001"
+  #         
+  #         echo "✅ CORS configuration completed successfully"
+  #         
+  #         # Display current CORS settings
+  #         echo "📋 Current CORS settings:"
+  #         az webapp cors show \
+  #           --name "${{ vars.AZURE_WEBAPP_NAME }}" \
+  #           --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+  #           --subscription "${{ vars.AZURE_SUBSCRIPTION_ID }}"
+
+  #     - name: Verify Deployment
+  #       env:
+  #         DEPLOYMENT_URL: ${{ steps.deploy-azure-webapp.outputs.deployment_url }}
+  #         DEPLOYMENT_TIMESTAMP: ${{ steps.deploy-azure-webapp.outputs.timestamp }}
+  #       run: |
+  #         echo "🚀 Deployment completed successfully!"
+  #         echo "📍 Deployment URL: $DEPLOYMENT_URL"
+  #         echo "⏰ Deployment Time: $DEPLOYMENT_TIMESTAMP"
+  #         
+  #         # Optional: Test the deployment URL
+  #         if [ -n "$DEPLOYMENT_URL" ]; then
+  #           echo "🔍 Testing deployment URL..."
+  #           curl -f -s -o /dev/null "$DEPLOYMENT_URL" && echo "✅ Site is responding" || echo "⚠️ Site may still be starting up"
+  #         fi
+
+  deploy-container-app:
+    runs-on:
+      group: 'CCOE-ONPREM-AZURE'
+    environment: ${{ needs.setup.outputs.environment }}
+    if: ${{ always() && github.event_name != 'pull_request' && needs.setup.outputs.should_skip_deployment != 'true' && needs.build-and-push-docker.result == 'success' && needs.authorize-prod-only.result == 'success' }}
+    needs: [setup, build-and-push-docker, authorize-prod-only]
+    env:
+      IMAGE_TO_DEPLOY: ${{ needs.build-and-push-docker.outputs.image }}
+      CONTAINER_APP_NAME: ${{ vars.AZURE_CONTAINER_APP_NAME }}
+      IMAGE_TAG: ${{ github.sha }}
+      ACA_CORS_ORIGINS: ${{ secrets.ACA_CORS_ORIGINS }}
+      CHANGE_REQUEST_BACKEND_URL: ${{ vars.CHANGE_REQUEST_BACKEND_URL || ((needs.setup.outputs.environment == 'prod' || needs.setup.outputs.environment == 'prod-askops') && 'https://capp-mcp-eo-prod-eastus2-02.livelyrock-718ab538.eastus2.azurecontainerapps.io' || 'https://capp-mcp-eo-non-prod-eastus2-06.blacktree-7d03e2a6.eastus2.azurecontainerapps.io/') }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID || vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID || vars.AZURE_TENANT_ID }}
+    outputs:
+      container_app_url: ${{ steps.get-app-url.outputs.container_app_url }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 #v4.2.2
+      
+      - name: Set ACR and Resource Group based on environment
+        id: set-acr
+        run: |
+          ENVIRONMENT="${{ needs.setup.outputs.environment }}"
+          echo "Environment: ${ENVIRONMENT}"
+          
+          if [ "$ENVIRONMENT" = "prod" ]; then
+            ACR_NAME="azuacrmcpeoprod01"
+            ACR_LOGIN_SERVER="azuacrmcpeoprod01.azurecr.io"
+            RESOURCE_GROUP="azu-rg-mcp-eo-prod-eus2-01"
+            echo "✅ Using PROD: ${ACR_NAME} in ${RESOURCE_GROUP}"
+          elif [ "$ENVIRONMENT" = "prod-askops" ]; then
+            ACR_NAME="azuacrmcpeoprod01"
+            ACR_LOGIN_SERVER="azuacrmcpeoprod01.azurecr.io"
+            RESOURCE_GROUP="azu-rg-mcp-eo-prod-eus2-01"
+            echo "✅ Using PROD-ASKOPS: ${ACR_NAME} in ${RESOURCE_GROUP}"
+          else
+            ACR_NAME="azuacrmcpeononprod01"
+            ACR_LOGIN_SERVER="azuacrmcpeononprod01.azurecr.io"
+            RESOURCE_GROUP="azu-rg-mcp-eo-nonprod-eus2-01"
+            echo "✅ Using NONPROD: ${ACR_NAME} in ${RESOURCE_GROUP}"
+          fi
+          
+          echo "ACR_NAME=${ACR_NAME}" >> "${GITHUB_ENV}"
+          echo "ACR_LOGIN_SERVER=${ACR_LOGIN_SERVER}" >> "${GITHUB_ENV}"
+          echo "RESOURCE_GROUP=${RESOURCE_GROUP}" >> "${GITHUB_ENV}"
+
+      - name: Decrypt all shared secrets
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/decrypt-secrets@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.6.0
+        id: decrypt-secrets
+        with:
+          encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+      - name: Azure Login
+        uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43 # v3.0.0
+        with:
+          client-id: ${{ env.AZURE_CLIENT_ID }}
+          tenant-id: ${{ env.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          enable-AzPSSession: true
+          allow-no-subscriptions: false
+
+      - name: Deploy to Azure Container App
+        id: deploy-container-app
+        run: |
+          echo "🚀 Updating Container App image to: ${{ env.IMAGE_TO_DEPLOY }}"
+          az containerapp update \
+            --name ${{ vars.AZURE_CONTAINER_APP_NAME }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --image ${{ env.IMAGE_TO_DEPLOY }}
+          echo "✅ Container App image updated successfully"
+
+      - name: Get Container App URL
+        id: get-app-url
+        run: |
+          FQDN=$(az containerapp show \
+            --name ${{ vars.AZURE_CONTAINER_APP_NAME }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --query properties.configuration.ingress.fqdn \
+            -o tsv 2>/dev/null || true)
+          
+          if [ -n "${FQDN}" ] && [ "${FQDN}" != "null" ]; then
+            CONTAINER_APP_URL="https://${FQDN}"
+            echo "container_app_url=${CONTAINER_APP_URL}" >> $GITHUB_OUTPUT
+            echo "✅ Container App deployed successfully"
+            echo "📍 Container App URL: ${CONTAINER_APP_URL}"
+          else
+            echo "container_app_url=" >> $GITHUB_OUTPUT
+            echo "⚠️ Could not retrieve FQDN - check Azure Portal"
+          fi
+
+      - name: Configure CORS for Container App
+        env:
+          ENVIRONMENT: ${{ needs.setup.outputs.environment }}
+        run: |
+          echo "🔧 Configuring CORS for Container App..."
+
+          if [ -z "${ACA_CORS_ORIGINS:-}" ]; then
+            echo "::error::ACA_CORS_ORIGINS GitHub secret is not set"
+            exit 1
+          fi
+
+          IFS=',' read -r -a CORS_ORIGINS_ARRAY <<< "${ACA_CORS_ORIGINS}"
+          CORS_ALLOWED_ORIGINS=()
+
+          for origin in "${CORS_ORIGINS_ARRAY[@]}"; do
+            if [ -n "$origin" ]; then
+              CORS_ALLOWED_ORIGINS+=("$origin")
+            fi
+          done
+          
+          # Configure CORS at Azure Container Apps Ingress level
+          az containerapp ingress cors update \
+            --name ${{ env.CONTAINER_APP_NAME }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --allowed-origins \
+              "${CORS_ALLOWED_ORIGINS[@]}" \
+            --allowed-methods "*" \
+            --allowed-headers "*" \
+            --expose-headers "*" \
+            --allow-credentials true \
+            --max-age 600
+          
+          echo "✅ CORS configured at Azure Container Apps Ingress level"
+          echo "ℹ️  This provides infrastructure-level CORS (shows in Azure Portal → Networking → Ingress → CORS)"
+          
+          # Set all environment variables including CORS and Azure AD (MSAL) configuration
+          az containerapp update \
+            --name ${{ env.CONTAINER_APP_NAME }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --set-env-vars \
+              CHANGE_REQUEST_BACKEND_URL="${CHANGE_REQUEST_BACKEND_URL}" \
+              ACA_CORS_ORIGINS="${ACA_CORS_ORIGINS},${FRONTEND_URL}" \
+              NEXT_PUBLIC_AZURE_SSO_CLIENT_ID="${{ vars.AZURE_SSO_CLIENT_ID }}" \
+              NEXT_PUBLIC_AZURE_TENANT_ID="${{ env.AZURE_TENANT_ID }}" \
+              NEXT_PUBLIC_AZURE_REDIRECT_URI="${REDIRECT_URI}"
+          
+          echo "✅ CORS environment variables configured for application middleware"
+          echo "✅ Azure AD (MSAL) authentication variables configured"
+
+      - name: Verify Container App Deployment
+        env:
+          CONTAINER_APP_URL: ${{ steps.get-app-url.outputs.container_app_url }}
+        run: |
+          echo "🚀 Container App deployment completed successfully!"
+          echo "📍 Container App URL: $CONTAINER_APP_URL"
+          
+          # Test the deployment URL
+          if [ -n "$CONTAINER_APP_URL" ]; then
+            echo "🔍 Testing Container App URL..."
+            sleep 10  # Give the app a moment to start
+            curl -f -s -o /dev/null "$CONTAINER_APP_URL" && echo "✅ Container App is responding" || echo "⚠️ Container App may still be starting up"
+          fi
+          
+          # Create deployment summary for GitHub Actions UI
+          echo "## 🚀 Azure Container Apps Deployment" >> "${GITHUB_STEP_SUMMARY}"
+          echo "" >> "${GITHUB_STEP_SUMMARY}"
+          echo "**Image:** \`${{ env.ACR_LOGIN_SERVER }}/${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}\`" >> "${GITHUB_STEP_SUMMARY}"
+          echo "" >> "${GITHUB_STEP_SUMMARY}"
+          echo "**Container App:** \`${{ env.CONTAINER_APP_NAME }}\`" >> "${GITHUB_STEP_SUMMARY}"
+          echo "" >> "${GITHUB_STEP_SUMMARY}"
+          if [ -n "$CONTAINER_APP_URL" ]; then
+            echo "**App URL:** [$CONTAINER_APP_URL]($CONTAINER_APP_URL)" >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "**App URL:** _(check Azure Portal for FQDN)_" >> "${GITHUB_STEP_SUMMARY}"
+          fi
+          echo "" >> "${GITHUB_STEP_SUMMARY}"
+          echo "**Environment:** \`${{ needs.setup.outputs.environment }}\`" >> "${GITHUB_STEP_SUMMARY}"
+          echo "" >> "${GITHUB_STEP_SUMMARY}"
+          echo "**Resource Group:** \`${{ env.RESOURCE_GROUP }}\`" >> "${GITHUB_STEP_SUMMARY}"
+          echo "" >> "${GITHUB_STEP_SUMMARY}"
+          echo "✅ **CORS configured** at Azure ingress level + application middleware" >> "${GITHUB_STEP_SUMMARY}"
+          echo "" >> "${GITHUB_STEP_SUMMARY}"
+          echo "✅ **Azure AD (MSAL) authentication** configured" >> "${GITHUB_STEP_SUMMARY}"
+
+  notify:
+    runs-on:
+      group: 'CCOE-ONPREM-AZURE'
+    needs: [setup, deploy-container-app]
+    if: always()
+    env:
+      INPUT_PROJECT_MAL: ${{ needs.setup.outputs.project_mal }}
+      INPUT_PROJECT_NAME: 'ent-mcp-hub-ui'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 #v4.2.2
+
+      - name: Decrypt all shared secrets
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/decrypt-secrets@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.6.0
+        id: decrypt-secrets
+        with:
+          encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+      - name: Notify Teams
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/notification@d4ac57c12224b475e5a7e131a182d6759f24ade4 #v3.5.0
+        with:
+          project-mal: ${{ env.INPUT_PROJECT_MAL }}
+          project-repo: ${{ env.INPUT_PROJECT_NAME }}
+          status: ${{ job.status }}
+          teams-webhook: ${{ secrets.TEAMS_WEBHOOK }}
+          power-bi-app: '93f9c5e5-82f3-4ce9-867c-2f9a24b5acc6'
+          power-bi-report: '3efe4fc4-7bf9-47c8-8e8e-8b606089c154'

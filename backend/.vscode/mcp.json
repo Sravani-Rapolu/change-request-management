@@ -1,0 +1,26 @@
+{
+    "inputs": [
+        {
+            "id": "azureToken",
+            "type": "promptString",
+            "description": "Azure Bearer Token — get it by running: az account get-access-token --query accessToken -o tsv",
+            "password": true
+        }
+    ],
+    "servers": {
+        "ent-mcp-local": {
+            "type": "http",
+            "url": "http://localhost:8000/mcp",
+            "headers": {
+                "Authorization": "Bearer ${input:azureToken}"
+            }
+        },
+        "ent-mcp-remote": {
+            "type": "http",
+            "url": "https://capp-mcp-eo-non-prod-eastus2-02.blacktree-7d03e2a6.eastus2.azurecontainerapps.io/mcp",
+            "headers": {
+                "Authorization": "Bearer ${input:azureToken}"
+            }
+        }
+    }
+}

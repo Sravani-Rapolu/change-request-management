@@ -1,0 +1,19 @@
+/* Always-visible, prominent scrollbar for the trend table view */
+.trendTableScroll {
+  scrollbar-width: auto;
+  scrollbar-color: #94a3b8 #eef2f7;
+}
+.trendTableScroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.trendTableScroll::-webkit-scrollbar-track {
+  background: #eef2f7;
+}
+.trendTableScroll::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 5px;
+}
+.trendTableScroll::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}

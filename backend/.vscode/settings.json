@@ -1,0 +1,8 @@
+{
+    "github.copilot.chat.agent.autoFix": true,
+    "python.testing.pytestArgs": [
+        "ent_mcp_server_generic"
+    ],
+    "python.testing.unittestEnabled": false,
+    "python.testing.pytestEnabled": true
+}

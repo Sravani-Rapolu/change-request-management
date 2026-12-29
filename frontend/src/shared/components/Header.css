@@ -1,0 +1,77 @@
+.agent-status {
+  margin-left: auto;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid green;
+  color: green;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface2);
+  border-radius: 100px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.agent-not-connected{
+  margin-left: auto;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid red;
+  color: red;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface2);
+  border-radius: 100px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Ensure header end items don't overlap */
+.chi-header__end > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.chi-header__end .chi-dropdown {
+  flex-shrink: 0;
+}
+
+/* Keep header above CopilotKit banners */
+.chi-header {
+  position: relative;
+  z-index: 100;
+}
+
+.status-dot {
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  animation: pulse 2s infinite;
+}
+
+@keyframes iconPulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.icon-activity {
+  animation: iconPulse 1.5s infinite;
+}

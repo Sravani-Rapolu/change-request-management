@@ -1,0 +1,136 @@
+{
+    "completed_tickets": [
+        {
+            "id": "28861523",
+            "ticket_id": "28861523",
+            "thread_id": "28861523",
+            "validation_workflow_type": "green",
+            "source_portal_id": "opsconsole",
+            "created_at": "2026-03-03 13:25:36",
+            "updated_at": "2026-03-04 09:48:37",
+            "current_validation_run_id": "7b0d046f-0246-47c3-9663-f648230a64a6",
+            "ticket_status": "completed",
+            "validation_data": {
+                "validation_runs": [
+                    {
+                        "run_id": "36a3696f-b942-4184-a62f-0a870b530cf4",
+                        "timestamp": "2026-03-03 13:25:37",
+                        "current_node": "validate_fusion",
+                        "current_node_status": "completed",
+                        "nodes_progress": {
+                            "retrieve_ticket": {
+                                "status": "completed",
+                                "timestamp": "2026-03-03 13:25:54",
+                                "data": {
+                                    "ticket_id": "28861523",
+                                    "queue_name": "MACD - Green VOIP",
+                                    "dispatched_date": "2024-03-01",
+                                    "customer_name": "Rush Administrative Services, Inc.",
+                                    "customer_number": "3-A85363",
+                                    "end_customer_name": "Rush Administrative Services, Inc.",
+                                    "end_customer_number": "3-A85363",
+                                    "billing_account_name": "RUSH ADMINISTRATIVE SERVICES,I",
+                                    "billing_account_number": "62156428",
+                                    "service_id": "ETH1000-17256745-DIV",
+                                    "title": "Billing Disconnects - New - Level 3 - On Net",
+                                    "case_type": "Billing Disconnects",
+                                    "status": "Research in Progress",
+                                    "severity": "Medium",
+                                    "priority": "Normal",
+                                    "primary_contact_name": "Mike Keal",
+                                    "primary_contact_phone": "18303025357",
+                                    "primary_contact_email": "KealM@rushenterprises.com",
+                                    "secondary_contact_name": "Lois Heidtke",
+                                    "secondary_contact_phone": "18303025364",
+                                    "secondary_contact_email": "heidtkel@rushenterprises.com",
+                                    "service_disconnect_reason": "Optimizing network, eliminating redundant products",
+                                    "disconnect_billing_stop_date": "03/31/2024",
+                                    "service_ids_circuit_ids": "150323636"
+                                }
+                            },
+                            "validate_dates": {
+                                "status": "completed",
+                                "timestamp": "2026-03-03 13:26:00",
+                                "data": {
+                                    "bsd_date": "2024-03-01",
+                                    "bsd_passed": true,
+                                    "validation_type": "BSD"
+                                }
+                            },
+                            "validate_casper": {
+                                "status": "failed",
+                                "timestamp": "2026-03-03 13:26:06",
+                                "data": {
+                                    "beed": "2024-05-24",
+                                    "circuit_id": "17256745",
+                                    "reason": "BEED has value: 2024-05-24",
+                                    "ubi": "3803667"
+                                }
+                            },
+                            "validate_core": {
+                                "status": "completed",
+                                "timestamp": "2026-03-03 13:26:14",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "validation_reason": "No Meet Point details found - validation PASS"
+                                }
+                            },
+                            "validate_lims": {
+                                "status": "failed",
+                                "timestamp": "2026-03-03 13:26:19",
+                                "data": {
+                                    "validation_status": "FAILED",
+                                    "engineering_order_id": "180344862"
+                                }
+                            },
+                            "validate_eflow": {
+                                "status": "completed",
+                                "timestamp": "2026-03-03 13:26:24",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "service_type": "IQ PRIVATE",
+                                    "group_id": "GMCE"
+                                }
+                            },
+                            "validate_fusion": {
+                                "status": "completed",
+                                "timestamp": "2026-03-03 13:26:34",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "customer_number": "3-A85363"
+                                }
+                            }
+                        }
+                    }
+                ],
+                "validation_errors": []
+            },
+            "_rid": "l4tYAPdSXbwxAQAAAAAAAA==",
+            "_self": "dbs/l4tYAA==/colls/l4tYAPdSXbw=/docs/l4tYAPdSXbwxAQAAAAAAAA==/",
+            "_etag": "\"8c00d904-0000-0200-0000-69a93c7a0000\"",
+            "_attachments": "attachments/",
+            "approval_details": {
+                "approved_by": "user_name@sample.com",
+                "approved_at": "2026-03-03 14:01:05"
+            },
+            "disconnect_details": {
+                "agent": "sdp_disconnect_agent",
+                "status": "completed",
+                "timestamp": "2026-03-03 14:01:16",
+                "source_portal_id": "28861523",
+                "disconnect_results": {
+                    "status": "SUCCESS",
+                    "request_id": "242018818",
+                    "message": "Disconnect order created successfully for UBI 3803667",
+                    "details": "The operation was successful.",
+                    "ubi_id": "3803667",
+                    "search_by": "ubi"
+                },
+                "completion_status": "success",
+                "validation_results": {}
+            },
+            "_ts": 1772698746,
+            "customer_name": "Rush Administrative Services, Inc."
+        }
+    ]
+}

@@ -1,0 +1,1013 @@
+{
+    "exception_queue": [
+        {
+            "id": "32755827",
+            "ticket_id": "32755827",
+            "thread_id": "32755827",
+            "validation_workflow_type": "green",
+            "source_portal_id": "opsconsole",
+            "created_at": "2026-03-03 06:33:48",
+            "updated_at": "2026-03-05 08:12:43",
+            "current_validation_run_id": "9499eb11-9da0-4b3c-9a41-1d7f1d62db03",
+            "ticket_status": "exception",
+            "validation_data": {
+                "validation_runs": [
+                    {
+                        "run_id": "9c3dda15-92e8-4847-9a1c-2404cdbd2d73",
+                        "timestamp": "2026-03-03 06:33:48",
+                        "current_node": "node_8_export_dataframes",
+                        "current_node_status": "completed",
+                        "nodes_progress": {
+                            "retrieve_ticket": {
+                                "status": "completed",
+                                "timestamp": "2026-03-03 06:34:04",
+                                "data": {
+                                    "ticket_id": "32755827",
+                                    "queue_name": "MACD - Green QCC",
+                                    "dispatched_date": "2025-09-15",
+                                    "customer_name": "Prntpage.com Inc.",
+                                    "customer_number": "3-XC5WTPS5JL",
+                                    "end_customer_name": "Prntpage.com Inc.",
+                                    "end_customer_number": "3-XC5WTPS5JL",
+                                    "billing_account_name": "PRNTPAGE.COM INC.",
+                                    "billing_account_number": "90358174",
+                                    "service_id": "ETH1000-24027792",
+                                    "title": "Billing Disconnects CDN Service(s)",
+                                    "case_type": "Billing Disconnects",
+                                    "status": "Research in Progress",
+                                    "severity": "High",
+                                    "priority": "Medium",
+                                    "primary_contact_name": "Alexander Portelli",
+                                    "primary_contact_phone": "+13033193284",
+                                    "primary_contact_email": "portellialexander@gmail.com",
+                                    "secondary_contact_name": "Not specified",
+                                    "secondary_contact_phone": "Not specified",
+                                    "secondary_contact_email": "Not specified",
+                                    "service_disconnect_reason": "Other",
+                                    "disconnect_billing_stop_date": "2025-10-15",
+                                    "service_ids_circuit_ids": "PK20844246, IQ20844244, LL20844245, ETH1000-24027792"
+                                }
+                            },
+                            "validate_dates": {
+                                "status": "completed",
+                                "timestamp": "2026-03-03 06:34:11",
+                                "data": {
+                                    "bsd_date": "2025-09-15",
+                                    "bsd_passed": true,
+                                    "validation_type": "BSD"
+                                }
+                            },
+                            "validate_casper": {
+                                "status": "failed",
+                                "timestamp": "2026-03-03 06:34:17",
+                                "data": {
+                                    "beed": "2020-11-11",
+                                    "circuit_id": "24027792",
+                                    "reason": "BEED has value: 2020-11-11"
+                                }
+                            },
+                            "validate_core": {
+                                "status": "completed",
+                                "timestamp": "2026-03-03 06:34:24",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "validation_reason": "No Meet Point details found - validation PASS"
+                                }
+                            },
+                            "validate_lims": {
+                                "status": "completed",
+                                "timestamp": "2026-03-03 06:34:30",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "engineering_order_id": "181871183"
+                                }
+                            },
+                            "validate_eflow": {
+                                "status": "completed",
+                                "timestamp": "2026-03-03 06:34:36",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "service_type": "IQ INTERNET",
+                                    "group_id": "PREMIER"
+                                }
+                            },
+                            "validate_fusion": {
+                                "status": "completed",
+                                "timestamp": "2026-03-03 06:34:46",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "customer_number": "3-XC5WTPS5JL"
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "run_id": "254ee82e-e2e3-4774-bfcb-440ef9da6837",
+                        "timestamp": "2026-03-05 06:29:14",
+                        "current_node": "validate_fusion",
+                        "current_node_status": "completed",
+                        "nodes_progress": {
+                            "retrieve_ticket": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:29:28",
+                                "data": {
+                                    "ticket_id": "32755827",
+                                    "queue_name": "MACD - Green QCC",
+                                    "dispatched_date": "2025-09-15",
+                                    "customer_name": "Prntpage.com Inc.",
+                                    "customer_number": "3-XC5WTPS5JL",
+                                    "end_customer_name": "Prntpage.com Inc.",
+                                    "end_customer_number": "3-XC5WTPS5JL",
+                                    "billing_account_name": "PRNTPAGE.COM INC.",
+                                    "billing_account_number": "90358174",
+                                    "service_id": "ETH1000-24027792",
+                                    "title": "Billing Disconnects CDN Service(s)",
+                                    "case_type": "Billing Disconnects",
+                                    "status": "Research in Progress",
+                                    "severity": "High",
+                                    "priority": "Medium",
+                                    "primary_contact_name": "Alexander Portelli",
+                                    "primary_contact_phone": "+13033193284",
+                                    "primary_contact_email": "portellialexander@gmail.com",
+                                    "secondary_contact_name": "Not available",
+                                    "secondary_contact_phone": "Not available",
+                                    "secondary_contact_email": "Not available",
+                                    "service_disconnect_reason": "Other",
+                                    "disconnect_billing_stop_date": "2025-10-15",
+                                    "service_ids_circuit_ids": ""
+                                }
+                            },
+                            "validate_dates": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:29:34",
+                                "data": {
+                                    "bsd_date": "2025-09-15",
+                                    "bsd_passed": true,
+                                    "validation_type": "BSD"
+                                }
+                            },
+                            "validate_casper": {
+                                "status": "failed",
+                                "timestamp": "2026-03-05 06:29:40",
+                                "data": {
+                                    "beed": "2020-11-11",
+                                    "circuit_id": "24027792",
+                                    "reason": "BEED has value: 2020-11-11",
+                                    "ubi": "5724501"
+                                }
+                            },
+                            "validate_core": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:29:48",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "validation_reason": "No Meet Point details found - validation PASS"
+                                }
+                            },
+                            "validate_lims": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:29:53",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "engineering_order_id": "181871183"
+                                }
+                            },
+                            "validate_eflow": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:29:57",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "service_type": "IQ INTERNET",
+                                    "group_id": "PREMIER"
+                                }
+                            },
+                            "validate_fusion": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:30:10",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "customer_number": "3-XC5WTPS5JL"
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "run_id": "a33748b3-f64f-4370-9696-4651e129ee8a",
+                        "timestamp": "2026-03-05 07:56:37",
+                        "current_node": "validate_casper",
+                        "current_node_status": "in_progress",
+                        "nodes_progress": {
+                            "retrieve_ticket": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 07:56:54",
+                                "data": {
+                                    "ticket_id": "32755827",
+                                    "queue_name": "MACD - Green QCC",
+                                    "dispatched_date": "2025-09-15",
+                                    "customer_name": "Prntpage.com Inc.",
+                                    "customer_number": "3-XC5WTPS5JL",
+                                    "end_customer_name": "Prntpage.com Inc.",
+                                    "end_customer_number": "3-XC5WTPS5JL",
+                                    "billing_account_name": "PRNTPAGE.COM INC.",
+                                    "billing_account_number": "90358174",
+                                    "service_id": "ETH1000-24027792",
+                                    "title": "Billing Disconnects CDN Service(s)",
+                                    "case_type": "Billing Disconnects",
+                                    "status": "Research in Progress",
+                                    "severity": "High",
+                                    "priority": "Medium",
+                                    "primary_contact_name": "Alexander Portelli",
+                                    "primary_contact_phone": "+13033193284",
+                                    "primary_contact_email": "portellialexander@gmail.com",
+                                    "secondary_contact_name": "Not provided",
+                                    "secondary_contact_phone": "Not provided",
+                                    "secondary_contact_email": "Not provided",
+                                    "service_disconnect_reason": "Other",
+                                    "disconnect_billing_stop_date": "10/15/2025",
+                                    "service_ids_circuit_ids": "PK20844246, IQ20844244, LL20844245, ETH1000-24027792"
+                                }
+                            },
+                            "validate_dates": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 07:56:58",
+                                "data": {
+                                    "bsd_date": "2025-09-15",
+                                    "bsd_passed": true,
+                                    "validation_type": "BSD"
+                                }
+                            },
+                            "validate_casper": {
+                                "status": "in_progress",
+                                "timestamp": "2026-03-05 07:56:58",
+                                "data": {}
+                            }
+                        }
+                    },
+                    {
+                        "run_id": "9499eb11-9da0-4b3c-9a41-1d7f1d62db03",
+                        "timestamp": "2026-03-05 08:11:55",
+                        "current_node": "validate_fusion",
+                        "current_node_status": "completed",
+                        "nodes_progress": {
+                            "retrieve_ticket": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 08:12:11",
+                                "data": {
+                                    "ticket_id": "32755827",
+                                    "queue_name": "MACD - Green QCC",
+                                    "dispatched_date": "2025-09-15",
+                                    "customer_name": "Prntpage.com Inc.",
+                                    "customer_number": "3-XC5WTPS5JL",
+                                    "end_customer_name": "Prntpage.com Inc.",
+                                    "end_customer_number": "3-XC5WTPS5JL",
+                                    "billing_account_name": "PRNTPAGE.COM INC.",
+                                    "billing_account_number": "90358174",
+                                    "service_id": "ETH1000-24027792",
+                                    "title": "Billing Disconnects CDN Service(s)",
+                                    "case_type": "Billing Disconnects",
+                                    "status": "Research in Progress",
+                                    "severity": "High",
+                                    "priority": "Medium",
+                                    "primary_contact_name": "Alexander Portelli",
+                                    "primary_contact_phone": "+13033193284",
+                                    "primary_contact_email": "portellialexander@gmail.com",
+                                    "secondary_contact_name": "Not provided",
+                                    "secondary_contact_phone": "Not provided",
+                                    "secondary_contact_email": "Not provided",
+                                    "service_disconnect_reason": "Other",
+                                    "disconnect_billing_stop_date": "2025-10-15",
+                                    "service_ids_circuit_ids": ""
+                                }
+                            },
+                            "validate_dates": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 08:12:20",
+                                "data": {
+                                    "bsd_date": "2025-09-15",
+                                    "bsd_passed": true,
+                                    "validation_type": "BSD"
+                                }
+                            },
+                            "validate_casper": {
+                                "status": "in_progress",
+                                "timestamp": "2026-03-05 08:12:20",
+                                "data": {}
+                            },
+                            "validate_core": {
+                                "status": "in_progress",
+                                "timestamp": "2026-03-05 08:12:22",
+                                "data": {}
+                            },
+                            "validate_lims": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 08:12:28",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "engineering_order_id": "181871183"
+                                }
+                            },
+                            "validate_eflow": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 08:12:34",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "service_type": "IQ INTERNET",
+                                    "group_id": "PREMIER"
+                                }
+                            },
+                            "validate_fusion": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 08:12:43",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "customer_number": "3-XC5WTPS5JL"
+                                }
+                            }
+                        }
+                    }
+                ],
+                "validation_errors": []
+            },
+            "_rid": "l4tYAPdSXbwtAQAAAAAAAA==",
+            "_self": "dbs/l4tYAA==/colls/l4tYAPdSXbw=/docs/l4tYAPdSXbwtAQAAAAAAAA==/",
+            "_etag": "\"8c00c003-0000-0200-0000-69a93afb0000\"",
+            "_attachments": "attachments/",
+            "_ts": 1772698363,
+            "customer_name": "Prntpage.com Inc."
+        },
+        {
+            "id": "30625356",
+            "ticket_id": "30625356",
+            "thread_id": "30625356",
+            "validation_workflow_type": "green",
+            "source_portal_id": "opsconsole",
+            "created_at": "2026-03-02 11:46:45",
+            "updated_at": "2026-03-05 06:28:42",
+            "current_validation_run_id": "f696427a-597d-46b0-8361-8232c9bf27e0",
+            "ticket_status": "exception",
+            "validation_data": {
+                "validation_runs": [
+                    {
+                        "run_id": "07c2261d-d6c4-4aa5-b996-e05e5c39ee75",
+                        "timestamp": "2026-03-02 11:46:45",
+                        "current_node": "node_8_export_dataframes",
+                        "current_node_status": "completed",
+                        "nodes_progress": {
+                            "node_1_retrieve_ticket": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 11:47:00",
+                                "data": {
+                                    "ticket_id": "30625356",
+                                    "queue_name": "MACD - Green QCC",
+                                    "dispatched_date": "2024-11-18",
+                                    "customer_name": "TRANSCANADA USA OPERATIONS INC",
+                                    "customer_number": "3-A85545",
+                                    "end_customer_name": "TRANSCANADA USA OPERATIONS INC",
+                                    "end_customer_number": "3-A85545",
+                                    "billing_account_name": "Not specified",
+                                    "billing_account_number": "84551579",
+                                    "service_id": "ETH1000-23839836",
+                                    "title": "Billing Disconnects CDNService(s)",
+                                    "case_type": "Billing Disconnects",
+                                    "status": "Research in Progress",
+                                    "severity": "High",
+                                    "priority": "Medium",
+                                    "primary_contact_name": "Atta Abdallah",
+                                    "primary_contact_phone": "+14039201921",
+                                    "primary_contact_email": "atta_abdallah@tcenergy.com",
+                                    "secondary_contact_name": "Circuit Orders",
+                                    "secondary_contact_phone": "+14039201921",
+                                    "secondary_contact_email": "circuitorders@transcanada.com",
+                                    "service_disconnect_reason": "Internal cost reduction efforts",
+                                    "disconnect_billing_stop_date": "12/17/2024",
+                                    "service_ids_circuit_ids": "IQ20604691, LL20604692, ETH1000-23839836"
+                                }
+                            },
+                            "node_2_validate_dates": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 11:47:04",
+                                "data": {
+                                    "bsd_date": "2024-11-18",
+                                    "bsd_passed": true,
+                                    "validation_type": "BSD"
+                                }
+                            },
+                            "node_3_validate_casper": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 11:47:11",
+                                "data": {
+                                    "beed": "",
+                                    "circuit_id": "NULL",
+                                    "status": "PASSED"
+                                }
+                            },
+                            "node_4_validate_core": {
+                                "status": "failed",
+                                "timestamp": "2026-03-02 11:47:16",
+                                "data": {
+                                    "validation_status": "ERROR",
+                                    "validation_reason": "INS Order Status not found or invalid"
+                                }
+                            },
+                            "node_5_validate_lims": {
+                                "status": "failed",
+                                "timestamp": "2026-03-02 11:47:20",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "engineering_order_id": "185678252"
+                                }
+                            },
+                            "node_6_validate_eflow": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 11:47:24",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "service_type": "IQ PRIVATE",
+                                    "group_id": "QBPP"
+                                }
+                            },
+                            "node_7_validate_fusion": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 11:47:37",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "customer_number": "3-A85545"
+                                }
+                            },
+                            "node_8_export_dataframes": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 11:47:38",
+                                "data": {
+                                    "note": "DataFrame export disabled - skipped"
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "run_id": "8c51e43a-8b3b-43b6-8f44-25d310c919a5",
+                        "timestamp": "2026-03-05 06:16:35",
+                        "current_node": "validate_fusion",
+                        "current_node_status": "completed",
+                        "nodes_progress": {
+                            "retrieve_ticket": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:16:54",
+                                "data": {
+                                    "ticket_id": "30625356",
+                                    "queue_name": "Not specified",
+                                    "dispatched_date": "2024-11-18 01:16:18 U",
+                                    "customer_name": "TRANSCANADA USA OPERATIONS INC",
+                                    "customer_number": "3-A85545",
+                                    "end_customer_name": "TRANSCANADA USA OPERATIONS INC",
+                                    "end_customer_number": "3-A85545",
+                                    "billing_account_name": "Not specified",
+                                    "billing_account_number": "84551579",
+                                    "service_id": "ETH1000-23839836",
+                                    "title": "Billing Disconnects CDNService(s)",
+                                    "case_type": "Billing Disconnects",
+                                    "status": "Closed",
+                                    "severity": "High",
+                                    "priority": "Medium",
+                                    "primary_contact_name": "Atta Abdallah",
+                                    "primary_contact_phone": "+14039201921",
+                                    "primary_contact_email": "atta_abdallah@tcenergy.com",
+                                    "secondary_contact_name": "Circuit Orders",
+                                    "secondary_contact_phone": "+14039201921",
+                                    "secondary_contact_email": "circuitorders@transcanada.com",
+                                    "service_disconnect_reason": "Internal cost reduction efforts",
+                                    "disconnect_billing_stop_date": "12/17/2024",
+                                    "service_ids_circuit_ids": ""
+                                }
+                            },
+                            "validate_dates": {
+                                "status": "failed",
+                                "timestamp": "2026-03-05 06:17:00",
+                                "data": {
+                                    "bsd_date": "2024-11-18",
+                                    "bsd_passed": false,
+                                    "validation_type": "BSD"
+                                }
+                            },
+                            "validate_casper": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:17:06",
+                                "data": {
+                                    "beed": "",
+                                    "circuit_id": "NULL",
+                                    "status": "PASSED",
+                                    "ubi": ""
+                                }
+                            },
+                            "validate_core": {
+                                "status": "failed",
+                                "timestamp": "2026-03-05 06:17:10",
+                                "data": {
+                                    "validation_status": "ERROR",
+                                    "validation_reason": "INS Order Status not found or invalid"
+                                }
+                            },
+                            "validate_lims": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:17:16",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "engineering_order_id": "185678252"
+                                }
+                            },
+                            "validate_eflow": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:17:21",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "service_type": "IQ PRIVATE",
+                                    "group_id": "QBPP"
+                                }
+                            },
+                            "validate_fusion": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:17:31",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "customer_number": "3-A85545"
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "run_id": "f696427a-597d-46b0-8361-8232c9bf27e0",
+                        "timestamp": "2026-03-05 06:27:55",
+                        "current_node": "validate_fusion",
+                        "current_node_status": "completed",
+                        "nodes_progress": {
+                            "retrieve_ticket": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:28:09",
+                                "data": {
+                                    "ticket_id": "30625356",
+                                    "queue_name": "N/A",
+                                    "dispatched_date": "2024-11-18",
+                                    "customer_name": "TRANSCANADA USA OPERATIONS INC",
+                                    "customer_number": "3-A85545",
+                                    "end_customer_name": "TRANSCANADA USA OPERATIONS INC",
+                                    "end_customer_number": "3-A85545",
+                                    "billing_account_name": "N/A",
+                                    "billing_account_number": "84551579",
+                                    "service_id": "ETH1000-23839836",
+                                    "title": "Billing Disconnects CDNService(s)",
+                                    "case_type": "Billing Disconnects",
+                                    "status": "Closed",
+                                    "severity": "High",
+                                    "priority": "Medium",
+                                    "primary_contact_name": "Atta Abdallah",
+                                    "primary_contact_phone": "+14039201921",
+                                    "primary_contact_email": "atta_abdallah@tcenergy.com",
+                                    "secondary_contact_name": "Circuit Orders",
+                                    "secondary_contact_phone": "+14039201921",
+                                    "secondary_contact_email": "circuitorders@transcanada.com",
+                                    "service_disconnect_reason": "Internal cost reduction efforts",
+                                    "disconnect_billing_stop_date": "12/17/2024",
+                                    "service_ids_circuit_ids": ""
+                                }
+                            },
+                            "validate_dates": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:28:13",
+                                "data": {
+                                    "bsd_date": "2024-11-18",
+                                    "bsd_passed": true,
+                                    "validation_type": "BSD"
+                                }
+                            },
+                            "validate_casper": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:28:18",
+                                "data": {
+                                    "beed": "",
+                                    "circuit_id": "NULL",
+                                    "status": "PASSED",
+                                    "ubi": ""
+                                }
+                            },
+                            "validate_core": {
+                                "status": "failed",
+                                "timestamp": "2026-03-05 06:28:23",
+                                "data": {
+                                    "validation_status": "ERROR",
+                                    "validation_reason": "INS Order Status not found or invalid"
+                                }
+                            },
+                            "validate_lims": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:28:27",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "engineering_order_id": "185678252"
+                                }
+                            },
+                            "validate_eflow": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:28:32",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "service_type": "IQ PRIVATE",
+                                    "group_id": "QBPP"
+                                }
+                            },
+                            "validate_fusion": {
+                                "status": "completed",
+                                "timestamp": "2026-03-05 06:28:42",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "customer_number": "3-A85545"
+                                }
+                            }
+                        }
+                    }
+                ],
+                "validation_errors": []
+            },
+            "_rid": "l4tYAPdSXbwkAQAAAAAAAA==",
+            "_self": "dbs/l4tYAA==/colls/l4tYAPdSXbw=/docs/l4tYAPdSXbwkAQAAAAAAAA==/",
+            "_etag": "\"8b007cf4-0000-0200-0000-69a9229a0000\"",
+            "_attachments": "attachments/",
+            "_ts": 1772692122,
+            "failed_at_node": "validate_core",
+            "customer_name": "TRANSCANADA USA OPERATIONS INC"
+        },
+        {
+            "id": "28861522",
+            "ticket_id": "28861522",
+            "thread_id": "28861522",
+            "validation_workflow_type": "green",
+            "source_portal_id": "opsconsole",
+            "created_at": "2026-03-02 12:33:36",
+            "updated_at": "2026-03-04 12:32:40",
+            "current_validation_run_id": "c8337f77-7a5f-44b5-8d27-dcbd09facd8d",
+            "ticket_status": "exception",
+            "validation_data": {
+                "validation_runs": [
+                    {
+                        "run_id": "01e3aefc-d44d-4305-9a2f-c9dcb2bc13a0",
+                        "timestamp": "2026-03-02 12:33:37",
+                        "current_node": "node_8_export_dataframes",
+                        "current_node_status": "completed",
+                        "nodes_progress": {
+                            "node_1_retrieve_ticket": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:33:52",
+                                "data": {
+                                    "ticket_id": "28861522",
+                                    "queue_name": "N/A",
+                                    "dispatched_date": "2024-03-01",
+                                    "customer_name": "SILVER EAGLE HARLEY DAVIDSON",
+                                    "customer_number": "3-954213",
+                                    "end_customer_name": "SILVER EAGLE HARLEY DAVIDSON",
+                                    "end_customer_number": "3-954213",
+                                    "billing_account_name": "SILVER EAGLE HARLEY DAVIDSON",
+                                    "billing_account_number": "91662753",
+                                    "service_id": "ETH1000-24399341",
+                                    "title": "Customer Trouble - VoIP IQ SIP - Cannot Receive Calls",
+                                    "case_type": "Customer Trouble",
+                                    "status": "Closed",
+                                    "severity": "Urgent",
+                                    "priority": "Impaired",
+                                    "primary_contact_name": "Peter",
+                                    "primary_contact_phone": "5159879231",
+                                    "primary_contact_email": "telecomrepair@cainc.us",
+                                    "secondary_contact_name": "N/A",
+                                    "secondary_contact_phone": "N/A",
+                                    "secondary_contact_email": "N/A",
+                                    "service_disconnect_reason": "N/A",
+                                    "disconnect_billing_stop_date": "N/A",
+                                    "service_ids_circuit_ids": "N/A"
+                                }
+                            },
+                            "node_2_validate_dates": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:33:59",
+                                "data": {
+                                    "bsd_date": "2024-03-01",
+                                    "bsd_passed": true,
+                                    "validation_type": "BSD"
+                                }
+                            },
+                            "node_3_validate_casper": {
+                                "status": "failed",
+                                "timestamp": "2026-03-02 12:34:05",
+                                "data": {
+                                    "beed": "2023-02-15",
+                                    "circuit_id": "24399341",
+                                    "reason": "BEED has value: 2023-02-15"
+                                }
+                            },
+                            "node_4_validate_core": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:34:12",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "validation_reason": "No Meet Point details found - validation PASS"
+                                }
+                            },
+                            "node_5_validate_lims": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:34:18",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "engineering_order_id": "184021928"
+                                }
+                            },
+                            "node_6_validate_eflow": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:34:22",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "service_type": "IQ INTERNET",
+                                    "group_id": "QBPP"
+                                }
+                            },
+                            "node_7_validate_fusion": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:34:32",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "customer_number": "3-954213"
+                                }
+                            },
+                            "node_8_export_dataframes": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:34:32",
+                                "data": {
+                                    "note": "DataFrame export disabled - skipped"
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "run_id": "c8337f77-7a5f-44b5-8d27-dcbd09facd8d",
+                        "timestamp": "2026-03-04 12:32:40",
+                        "current_node": "retrieve_ticket",
+                        "current_node_status": "in_progress",
+                        "nodes_progress": {
+                            "retrieve_ticket": {
+                                "status": "in_progress",
+                                "timestamp": "2026-03-04 12:32:40",
+                                "data": {}
+                            }
+                        }
+                    }
+                ],
+                "validation_errors": []
+            },
+            "_rid": "l4tYAPdSXbwnAQAAAAAAAA==",
+            "_self": "dbs/l4tYAA==/colls/l4tYAPdSXbw=/docs/l4tYAPdSXbwnAQAAAAAAAA==/",
+            "_etag": "\"b004f5f2-0000-0200-0000-69a826680000\"",
+            "_attachments": "attachments/",
+            "_ts": 1772627560,
+            "customer_name": "Unknown Customer"
+        },
+        {
+            "id": "32754989",
+            "ticket_id": "32754989",
+            "thread_id": "32754989",
+            "validation_workflow_type": "green",
+            "source_portal_id": "opsconsole",
+            "created_at": "2026-03-04 11:13:43",
+            "updated_at": "2026-03-04 11:14:30",
+            "current_validation_run_id": "3f0fb81d-4e65-4164-8d00-f52c8cffc2c2",
+            "ticket_status": "exception",
+            "validation_data": {
+                "validation_runs": [
+                    {
+                        "run_id": "3f0fb81d-4e65-4164-8d00-f52c8cffc2c2",
+                        "timestamp": "2026-03-04 11:13:43",
+                        "current_node": "validate_fusion",
+                        "current_node_status": "completed",
+                        "nodes_progress": {
+                            "retrieve_ticket": {
+                                "status": "completed",
+                                "timestamp": "2026-03-04 11:13:54",
+                                "data": {
+                                    "ticket_id": "32754989",
+                                    "queue_name": "MACD - Green QCC",
+                                    "dispatched_date": "2025-09-15",
+                                    "customer_name": "1-3XYZOO",
+                                    "customer_number": "1-3XYZOO",
+                                    "end_customer_name": "1-3XYZOO",
+                                    "end_customer_number": "1-3XYZOO",
+                                    "billing_account_name": "CMMC",
+                                    "billing_account_number": "89203246",
+                                    "service_id": "OC12-23711964",
+                                    "title": "Billing Disconnects - New - Level 3 - On Net",
+                                    "case_type": "Billing Disconnects",
+                                    "status": "Research in Progress",
+                                    "severity": "Medium",
+                                    "priority": "Normal",
+                                    "primary_contact_name": "Not provided",
+                                    "primary_contact_phone": "Not provided",
+                                    "primary_contact_email": "Not provided",
+                                    "secondary_contact_name": "Not provided",
+                                    "secondary_contact_phone": "Not provided",
+                                    "secondary_contact_email": "Not provided",
+                                    "service_disconnect_reason": "Product or service no longer available",
+                                    "disconnect_billing_stop_date": "10/15/2025",
+                                    "service_ids_circuit_ids": "Not provided"
+                                }
+                            },
+                            "validate_dates": {
+                                "status": "completed",
+                                "timestamp": "2026-03-04 11:13:58",
+                                "data": {
+                                    "bsd_date": "2025-09-15",
+                                    "bsd_passed": true,
+                                    "validation_type": "BSD"
+                                }
+                            },
+                            "validate_casper": {
+                                "status": "failed",
+                                "timestamp": "2026-03-04 11:14:05",
+                                "data": {
+                                    "beed": "2019-06-19",
+                                    "circuit_id": "NULL",
+                                    "reason": "BEED has value: 2019-06-19",
+                                    "ubi": "5117176"
+                                }
+                            },
+                            "validate_core": {
+                                "status": "failed",
+                                "timestamp": "2026-03-04 11:14:10",
+                                "data": {
+                                    "validation_status": "ERROR",
+                                    "validation_reason": "INS Order Status not found or invalid"
+                                }
+                            },
+                            "validate_lims": {
+                                "status": "failed",
+                                "timestamp": "2026-03-04 11:14:16",
+                                "data": {
+                                    "validation_status": "FAILED",
+                                    "engineering_order_id": "179982742"
+                                }
+                            },
+                            "validate_eflow": {
+                                "status": "completed",
+                                "timestamp": "2026-03-04 11:14:20",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "service_type": "SDPPL",
+                                    "group_id": "GSDGOVT"
+                                }
+                            },
+                            "validate_fusion": {
+                                "status": "completed",
+                                "timestamp": "2026-03-04 11:14:30",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "customer_number": "1-3XYZOO"
+                                }
+                            }
+                        }
+                    }
+                ],
+                "validation_errors": []
+            },
+            "_rid": "l4tYAPdSXbw0AQAAAAAAAA==",
+            "_self": "dbs/l4tYAA==/colls/l4tYAPdSXbw=/docs/l4tYAPdSXbw0AQAAAAAAAA==/",
+            "_etag": "\"b0043bb4-0000-0200-0000-69a814160000\"",
+            "_attachments": "attachments/",
+            "_ts": 1772622870,
+            "failed_at_node": "validate_casper",
+            "customer_name": "1-3XYZOO"
+        },
+        {
+            "id": "28861679",
+            "ticket_id": "28861679",
+            "thread_id": "28861679",
+            "validation_workflow_type": "green",
+            "source_portal_id": "opsconsole",
+            "created_at": "2026-03-02 12:19:32",
+            "updated_at": "2026-03-04 11:05:27",
+            "current_validation_run_id": "f99878c1-fc62-4678-96ee-4a8142fd2779",
+            "ticket_status": "exception",
+            "validation_data": {
+                "validation_runs": [
+                    {
+                        "run_id": "37e01be5-ee1b-4ef0-b792-2e6ec5094918",
+                        "timestamp": "2026-03-02 12:19:33",
+                        "current_node": "node_8_export_dataframes",
+                        "current_node_status": "completed",
+                        "nodes_progress": {
+                            "node_1_retrieve_ticket": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:19:49",
+                                "data": {
+                                    "ticket_id": "28861679",
+                                    "queue_name": "N/A",
+                                    "dispatched_date": "March 1, 2024, 19:27:07 GM",
+                                    "customer_name": "Navient Solutions, LLC",
+                                    "customer_number": "3-A83323",
+                                    "end_customer_name": "Navient Solutions, LLC",
+                                    "end_customer_number": "3-A83323",
+                                    "billing_account_name": "NAVIENT SOLUTIONS INVOICEGROUP",
+                                    "billing_account_number": "77813671",
+                                    "service_id": "ETH100-24062045",
+                                    "title": "SMETRENTON 65.122.34.222 SMETRENTON_Down",
+                                    "case_type": "Potential Trouble",
+                                    "status": "Closed",
+                                    "severity": "Urgent",
+                                    "priority": "Out-of-Service",
+                                    "primary_contact_name": "N/A",
+                                    "primary_contact_phone": "N/A",
+                                    "primary_contact_email": "N/A",
+                                    "secondary_contact_name": "N/A",
+                                    "secondary_contact_phone": "N/A",
+                                    "secondary_contact_email": "N/A",
+                                    "service_disconnect_reason": "N/A",
+                                    "disconnect_billing_stop_date": "N/A",
+                                    "service_ids_circuit_ids": "ETH100-24062045"
+                                }
+                            },
+                            "node_2_validate_dates": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:19:57",
+                                "data": {
+                                    "bsd_date": "2024-03-01",
+                                    "bsd_passed": true,
+                                    "validation_type": "BSD"
+                                }
+                            },
+                            "node_3_validate_casper": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:20:03",
+                                "data": {
+                                    "beed": "",
+                                    "circuit_id": "NULL",
+                                    "status": "PASSED"
+                                }
+                            },
+                            "node_4_validate_core": {
+                                "status": "failed",
+                                "timestamp": "2026-03-02 12:20:08",
+                                "data": {
+                                    "validation_status": "ERROR",
+                                    "validation_reason": "INS Order Status not found or invalid"
+                                }
+                            },
+                            "node_5_validate_lims": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:20:13",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "engineering_order_id": "182039950"
+                                }
+                            },
+                            "node_6_validate_eflow": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:20:19",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "service_type": "IQ PRIVATE",
+                                    "group_id": "PREMIER"
+                                }
+                            },
+                            "node_7_validate_fusion": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:20:33",
+                                "data": {
+                                    "validation_status": "PASSED",
+                                    "customer_number": "3-A83323"
+                                }
+                            },
+                            "node_8_export_dataframes": {
+                                "status": "completed",
+                                "timestamp": "2026-03-02 12:20:33",
+                                "data": {
+                                    "note": "DataFrame export disabled - skipped"
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "run_id": "f99878c1-fc62-4678-96ee-4a8142fd2779",
+                        "timestamp": "2026-03-04 11:05:27",
+                        "current_node": "retrieve_ticket",
+                        "current_node_status": "in_progress",
+                        "nodes_progress": {
+                            "retrieve_ticket": {
+                                "status": "in_progress",
+                                "timestamp": "2026-03-04 11:05:27",
+                                "data": {}
+                            }
+                        }
+                    }
+                ],
+                "validation_errors": []
+            },
+            "_rid": "l4tYAPdSXbwmAQAAAAAAAA==",
+            "_self": "dbs/l4tYAA==/colls/l4tYAPdSXbw=/docs/l4tYAPdSXbwmAQAAAAAAAA==/",
+            "_etag": "\"b104c629-0000-0200-0000-69a830180000\"",
+            "_attachments": "attachments/",
+            "_ts": 1772630040,
+            "customer_name": "Unknown Customer"
+        }
+    ]
+}

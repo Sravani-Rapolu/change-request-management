@@ -1,0 +1,6 @@
+-r ent_mcp_server_generic/requirements.txt
+-r networkplanning/requirements.txt
+-r changemanagement/requirements.txt
+-r incidentmanagement/requirements.txt
+
+fastapi==0.141.1

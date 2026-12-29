@@ -1,0 +1,47 @@
+/* ── WorkflowStreamingLoader animations ── */
+
+@keyframes wsl-ping-slow {
+  0%   { transform: scale(1); opacity: 0.5; }
+  75%, 100% { transform: scale(1.6); opacity: 0; }
+}
+
+@keyframes wsl-fade-slide-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Pulsing orb rings */
+.wsl-ping-ring {
+  animation: wsl-ping-slow 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.wsl-ping-ring-delayed {
+  animation: wsl-ping-slow 2s cubic-bezier(0, 0, 0.2, 1) infinite 0.4s;
+}
+
+/* Phase text entrance */
+.wsl-phase-text {
+  animation: wsl-fade-slide-in 0.4s ease-out;
+}
+
+/* Progress bar glow */
+.wsl-progress-bar {
+  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+}
+
+.wsl-progress-bar-complete {
+  background: linear-gradient(90deg, #34d399, #10b981);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+}
+
+.wsl-progress-bar-failed {
+  background: linear-gradient(90deg, #fb7185, #f43f5e);
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.5);
+}
+
+/* Step dot status colors */
+.wsl-dot-completed  { background-color: #34d399; }
+.wsl-dot-error      { background-color: #f87171; }
+.wsl-dot-processing { background-color: #38bdf8; animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+.wsl-dot-skipped    { background-color: #cbd5e1; }
+.wsl-dot-waiting    { background-color: #e2e8f0; }

@@ -1,0 +1,32 @@
+{
+  "validation_not_triggered_queue": [
+    {
+      "id": "VNT-001",
+      "ticket_id": "VNT-001",
+      "created_at": "2026-03-06 08:14:12",
+      "updated_at": "2026-03-06 08:14:12",
+      "ticket_status": "validation_not_triggered",
+      "validation_workflow_type": "green",
+      "source_portal_id": "opsconsole",
+      "customer_name": "Example Customer A",
+      "customer_number": "3-EXAMPLEA",
+      "service_id": "ETH1000-00000001",
+      "disconnect_billing_stop_date": "2026-03-31",
+      "reason": "No validation run initiated"
+    },
+    {
+      "id": "VNT-002",
+      "ticket_id": "VNT-002",
+      "created_at": "2026-03-06 09:02:41",
+      "updated_at": "2026-03-06 09:02:41",
+      "ticket_status": "validation_not_triggered",
+      "validation_workflow_type": "green",
+      "source_portal_id": "opsconsole",
+      "customer_name": "Example Customer B",
+      "customer_number": "3-EXAMPLEB",
+      "service_id": "IQ PRIVATE-00000002",
+      "disconnect_billing_stop_date": "2026-04-15",
+      "reason": "Missing required ticket fields"
+    }
+  ]
+}

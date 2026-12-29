@@ -1,0 +1,8 @@
+AZURE_KEY_VAULT_URL = "https://azukvmcpeononprod01.vault.azure.net/"
+AZURE_MANAGED_IDENTITY_CLIENT_ID = "9fabbf82-2c96-4e3e-8b63-d399928bb2a1"
+DATABRICKS_HOST = "https://adb-1462901406681772.12.azuredatabricks.net"
+DATABRICKS_TOKEN_SECRET_NAME = "CHANGE-DATABRICKS-TOKEN"
+REMEDY_VECTOR_SEARCH_ENDPOINT = "chg_worklog_vs_endpoint"
+REMEDY_VECTOR_SEARCH_INDEX = "dev_landing_dlh_eo.daie.chg_worklog_index"
+IPCENTRE_VECTOR_SEARCH_ENDPOINT = "ipcentre_mop_vs_endpoint"
+IPCENTRE_VECTOR_SEARCH_INDEX = "dev_landing_dlh_eo.daie.ipcentre_mop_index"

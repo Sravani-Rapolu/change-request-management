@@ -1,0 +1,1860 @@
+# =============================================================================
+# tools.yaml — Centralized configuration for all MCP tool externalized values
+# =============================================================================
+# This file stores all hardcoded URLs, hostnames, service names, database
+# connection details, queries, and API endpoints used by the tool modules.
+# Tool code should load values from here via the config_loader utility.
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# CASPER — casper_get_service_details
+# ---------------------------------------------------------------------------
+casper_get_service_details:
+  database:
+    port: 1521
+    user_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-USERNAME"
+    password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-CASPER-PWD"
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      database:
+        password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-CASPER-PWD-PROD"
+        host: "RACORAP30-SCAN.CORP.INTRANET"
+        service_name: "SVC_oprod01p"
+    nonprod:
+      enabled: true
+      database:
+        password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-CASPER-PWD-PROD"
+        host: "RACORAP30-SCAN.CORP.INTRANET"
+        service_name: "SVC_oprod01p"
+    prod:
+      enabled: true
+      database:
+        host: "RACORAP30-SCAN.CORP.INTRANET"
+        service_name: "SVC_oprod01p"
+
+  validation_query: |
+    WITH
+    params AS (
+      SELECT
+          :CUSTOMER_ACCT_ID       AS customer_acct_id,
+          :SERVICE_OR_CIRCUIT_IDS AS input_ids
+      FROM dual
+    ),
+
+    input_tokens AS (
+      SELECT
+          LEVEL AS token_no,
+          TRIM(REGEXP_SUBSTR((SELECT input_ids FROM params), '[^,]+', 1, LEVEL)) AS token
+      FROM dual
+      CONNECT BY REGEXP_SUBSTR((SELECT input_ids FROM params), '[^,]+', 1, LEVEL) IS NOT NULL
+    ),
+
+    input_profile AS (
+      SELECT
+          COUNT(*) AS total_cnt,
+          SUM(CASE WHEN INSTR(token, '-') > 0 THEN 1 ELSE 0 END) AS hyphen_cnt,
+          CASE
+            WHEN COUNT(*) = 0 THEN 'NO_INPUT'
+            WHEN SUM(CASE WHEN INSTR(token, '-') > 0 THEN 1 ELSE 0 END) = 0
+              THEN 'SERVICE_IDS'
+            WHEN SUM(CASE WHEN INSTR(token, '-') > 0 THEN 1 ELSE 0 END) = COUNT(*)
+                AND COUNT(*) = 1
+              THEN 'SINGLE_CIRCUIT'
+            WHEN SUM(CASE WHEN INSTR(token, '-') > 0 THEN 1 ELSE 0 END) = COUNT(*)
+                AND COUNT(*) > 1
+              THEN 'MULTI_CIRCUIT'
+            ELSE 'INVALID_MIXED'
+          END AS scenario
+      FROM input_tokens
+    ),
+
+    /* ============================================================
+      SCENARIO 1: SERVICE ID BASED
+      ============================================================ */
+
+    s1_keys AS (
+      SELECT DISTINCT TRIM(UPPER(token)) AS combined_key
+      FROM input_tokens
+      CROSS JOIN input_profile ip
+      WHERE ip.scenario = 'SERVICE_IDS'
+        AND TRIM(token) IS NOT NULL
+    ),
+
+    s1_key_count AS (
+      SELECT COUNT(*) AS cnt
+      FROM s1_keys
+    ),
+
+    s1_svc AS (
+      SELECT DISTINCT ocs."PRODUCT_ACCOUNT_ID"
+      FROM "OES_CLIENT_SERVICE" ocs
+      JOIN params p
+        ON ocs."CUSTOMER_ACCT_ID" = p.customer_acct_id
+      CROSS JOIN input_profile ip
+      WHERE ip.scenario = 'SERVICE_IDS'
+    ),
+
+    s1_comp_hits AS (
+      SELECT
+          g."PRODUCT_ACCOUNT_ID",
+          g."OCCURRENCE_NUMBER",
+          g."COMPONENT_GROUP_CD",
+          g."COMPONENT_GRP_VAL",
+          g."APPLICATION_CODE",
+          g."ACCESS_METHOD_CODE",
+          UPPER(g."COMPONENT_GROUP_CD" || g."COMPONENT_GRP_VAL") AS combined_key,
+          g."COMMON_LITEL_CKT"           AS CIRCUIT_ID,
+          loc."PRD_ACCT_SERVICE_CAT_SEQ" AS UBI,
+          COALESCE(
+            (
+              SELECT DECODE(es."ENTITY_TYPE_CD", 'X', 'NETWORX', 'Q', 'SDP', NULL)
+              FROM "SERVICE_ELEMENT" se
+              JOIN "ENTITY_SERV_ELMT_REL" es
+                ON es."SERVICE_ELEMENT_ID" = se."SERVICE_ELEMENT_ID"
+              WHERE se."COMPONENT_GROUP_CD" = g."COMPONENT_GROUP_CD"
+                AND se."COMPONENT_GRP_VAL"  = g."COMPONENT_GRP_VAL"
+                AND es."ENTITY_TYPE_CD" IN ('Q', 'X')
+                AND ROWNUM < 2
+            ),
+            (
+              SELECT DECODE(es."ENTITY_TYPE_CD", 'X', 'NETWORX', 'Q', 'SDP', NULL)
+              FROM "SERVICE_ELEMENT" se
+              JOIN "ENTITY_SERV_ELMT_REL_HIST" es
+                ON es."SERVICE_ELEMENT_ID" = se."SERVICE_ELEMENT_ID"
+              WHERE se."COMPONENT_GROUP_CD" = g."COMPONENT_GROUP_CD"
+                AND se."COMPONENT_GRP_VAL"  = g."COMPONENT_GRP_VAL"
+                AND es."ENTITY_TYPE_CD" IN ('Q', 'X')
+                AND ROWNUM < 2
+            )
+          ) AS PLATFORM
+      FROM "PRD_ACCT_CMP_GRP" g
+      JOIN s1_svc s
+        ON s."PRODUCT_ACCOUNT_ID" = g."PRODUCT_ACCOUNT_ID"
+      LEFT JOIN "LOC_CMP_GRP_XREF" x
+        ON x."COMPONENT_GROUP_CD" = g."COMPONENT_GROUP_CD"
+      AND x."COMPONENT_GRP_VAL"  = g."COMPONENT_GRP_VAL"
+      LEFT JOIN "LOCATION" loc
+        ON loc."LOCATION_ID" = x."LOCATION_ID"
+      WHERE UPPER(g."COMPONENT_GROUP_CD" || g."COMPONENT_GRP_VAL")
+            IN (SELECT combined_key FROM s1_keys)
+    ),
+
+    s1_valid_keys_per_pa AS (
+      SELECT
+          ch."PRODUCT_ACCOUNT_ID",
+          ch.combined_key,
+          MIN(ch.UBI) AS UBI
+      FROM s1_comp_hits ch
+      WHERE ch.UBI IS NOT NULL
+      GROUP BY
+          ch."PRODUCT_ACCOUNT_ID",
+          ch.combined_key
+      HAVING COUNT(DISTINCT ch.UBI) = 1
+    ),
+
+    s1_chosen_pa_ubi AS (
+      SELECT
+          vk."PRODUCT_ACCOUNT_ID",
+          MIN(vk.UBI) AS UBI
+      FROM s1_valid_keys_per_pa vk
+      CROSS JOIN s1_key_count kc
+      GROUP BY vk."PRODUCT_ACCOUNT_ID"
+      HAVING COUNT(*) = kc.cnt
+        AND COUNT(DISTINCT vk.UBI) = 1
+    ),
+
+    s1_grp_union AS (
+      SELECT
+          g."PRODUCT_ACCOUNT_ID",
+          g."OCCURRENCE_NUMBER",
+          g."COMPONENT_GROUP_CD",
+          g."COMPONENT_GRP_VAL",
+          g."APPLICATION_CODE",
+          g."ACCESS_METHOD_CODE",
+          g."COMMON_LITEL_CKT"           AS CIRCUIT_ID,
+          loc."PRD_ACCT_SERVICE_CAT_SEQ" AS UBI,
+          COALESCE(
+            (
+              SELECT DECODE(es."ENTITY_TYPE_CD", 'X', 'NETWORX', 'Q', 'SDP', NULL)
+              FROM "SERVICE_ELEMENT" se
+              JOIN "ENTITY_SERV_ELMT_REL" es
+                ON es."SERVICE_ELEMENT_ID" = se."SERVICE_ELEMENT_ID"
+              WHERE se."COMPONENT_GROUP_CD" = g."COMPONENT_GROUP_CD"
+                AND se."COMPONENT_GRP_VAL"  = g."COMPONENT_GRP_VAL"
+                AND es."ENTITY_TYPE_CD" IN ('Q', 'X')
+                AND ROWNUM < 2
+            ),
+            (
+              SELECT DECODE(es."ENTITY_TYPE_CD", 'X', 'NETWORX', 'Q', 'SDP', NULL)
+              FROM "SERVICE_ELEMENT" se
+              JOIN "ENTITY_SERV_ELMT_REL_HIST" es
+                ON es."SERVICE_ELEMENT_ID" = se."SERVICE_ELEMENT_ID"
+              WHERE se."COMPONENT_GROUP_CD" = g."COMPONENT_GROUP_CD"
+                AND se."COMPONENT_GRP_VAL"  = g."COMPONENT_GRP_VAL"
+                AND es."ENTITY_TYPE_CD" IN ('Q', 'X')
+                AND ROWNUM < 2
+            )
+          ) AS PLATFORM,
+          'Prov_BTL_Data' AS PROV_BTL_DATA,
+          CASE WHEN g."COMMON_LITEL_CKT" IS NOT NULL THEN 0 ELSE 1 END AS CIR_RANK
+      FROM "PRD_ACCT_CMP_GRP" g
+      JOIN s1_chosen_pa_ubi cpu
+        ON cpu."PRODUCT_ACCOUNT_ID" = g."PRODUCT_ACCOUNT_ID"
+      LEFT JOIN "LOC_CMP_GRP_XREF" x
+        ON x."COMPONENT_GROUP_CD" = g."COMPONENT_GROUP_CD"
+      AND x."COMPONENT_GRP_VAL"  = g."COMPONENT_GRP_VAL"
+      LEFT JOIN "LOCATION" loc
+        ON loc."LOCATION_ID" = x."LOCATION_ID"
+      WHERE loc."PRD_ACCT_SERVICE_CAT_SEQ" = cpu.UBI
+    ),
+
+    s1_grp_dedup AS (
+      SELECT *
+      FROM (
+        SELECT
+            gu.*,
+            ROW_NUMBER() OVER (
+              PARTITION BY gu."PRODUCT_ACCOUNT_ID", gu."OCCURRENCE_NUMBER"
+              ORDER BY gu.CIR_RANK, gu."COMPONENT_GROUP_CD"
+            ) AS rn
+        FROM s1_grp_union gu
+      )
+      WHERE rn = 1
+    ),
+
+    s1_bill_union AS (
+      SELECT
+          pac."PRODUCT_ACCOUNT_ID",
+          pac."OCCURRENCE_NUMBER",
+          pac."INSTALL_DATE",
+          pac."DISCONNECT_DATE",
+          pac."BILLED_THRU_DATE",
+          pac."BILL_EFF_BGN_DATE",
+          pac."BILL_EFF_END_DATE",
+          'N' AS TPV_STAGE_IND
+      FROM "PRD_ACCT_CMP" pac
+      JOIN s1_grp_dedup gd
+        ON gd."PRODUCT_ACCOUNT_ID" = pac."PRODUCT_ACCOUNT_ID"
+      AND gd."OCCURRENCE_NUMBER"  = pac."OCCURRENCE_NUMBER"
+
+      UNION ALL
+
+      SELECT
+          tps."PRODUCT_ACCOUNT_ID",
+          tps."OCCURRENCE_NUMBER",
+          tps."INSTALL_DATE",
+          CAST(NULL AS DATE) AS "DISCONNECT_DATE",
+          tps."BILLED_THRU_DATE",
+          tps."BILL_EFF_BGN_DATE",
+          tps."BILL_EFF_END_DATE",
+          'Y' AS TPV_STAGE_IND
+      FROM "TPV_PAC_STAGE" tps
+      JOIN s1_grp_dedup gd
+        ON gd."PRODUCT_ACCOUNT_ID" = tps."PRODUCT_ACCOUNT_ID"
+      AND gd."OCCURRENCE_NUMBER"  = tps."OCCURRENCE_NUMBER"
+    ),
+
+    s1_bill_dedup AS (
+      SELECT *
+      FROM (
+        SELECT
+            bu.*,
+            ROW_NUMBER() OVER (
+              PARTITION BY bu."PRODUCT_ACCOUNT_ID", bu."OCCURRENCE_NUMBER"
+              ORDER BY
+                CASE WHEN bu."BILL_EFF_END_DATE" IS NULL THEN 0 ELSE 1 END,
+                bu."BILL_EFF_BGN_DATE" DESC NULLS LAST,
+                bu.TPV_STAGE_IND ASC,
+                bu."INSTALL_DATE" DESC NULLS LAST
+            ) AS rn
+        FROM s1_bill_union bu
+      )
+      WHERE rn = 1
+    ),
+
+    s1_final AS (
+      SELECT
+          'SERVICE_IDS' AS SCENARIO_USED,
+          bd."PRODUCT_ACCOUNT_ID",
+          gd.UBI,
+          gd."COMPONENT_GROUP_CD",
+          gd.CIRCUIT_ID,
+          CASE
+            WHEN gd."COMPONENT_GROUP_CD" IS NOT NULL
+            AND gd."COMPONENT_GRP_VAL" IS NOT NULL
+            THEN gd."COMPONENT_GROUP_CD" || gd."COMPONENT_GRP_VAL"
+          END AS SERVICE_ID,
+          gd."COMPONENT_GRP_VAL",
+          bd."INSTALL_DATE",
+          CASE WHEN bd."BILL_EFF_END_DATE" IS NULL THEN 'Y' ELSE 'N' END AS BILL_EFF_END_IS_NULL,
+          gd."APPLICATION_CODE",
+          gd."ACCESS_METHOD_CODE",
+          gd.PLATFORM
+      FROM s1_bill_dedup bd
+      JOIN s1_grp_dedup gd
+        ON gd."PRODUCT_ACCOUNT_ID" = bd."PRODUCT_ACCOUNT_ID"
+      AND gd."OCCURRENCE_NUMBER"  = bd."OCCURRENCE_NUMBER"
+    ),
+
+    /* ============================================================
+      SCENARIO 2 AND 3: CIRCUIT ID BASED
+      Corrected Logic:
+      Input Circuit ID
+      -> find its PRODUCT_ACCOUNT_ID + UBI
+      -> return all SERVICE_IDs and CIRCUIT_IDs under same PRODUCT_ACCOUNT_ID + UBI
+      ============================================================ */
+
+    circuit_keys AS (
+      SELECT DISTINCT token AS INPUT_CIRCUIT_ID
+      FROM input_tokens it
+      CROSS JOIN input_profile ip
+      WHERE ip.scenario IN ('SINGLE_CIRCUIT', 'MULTI_CIRCUIT')
+    ),
+
+    /* Step 1: Resolve the input circuit's Product Account + UBI */
+    input_circuit_pa_ubi AS (
+      SELECT DISTINCT
+          ck.INPUT_CIRCUIT_ID,
+          g."PRODUCT_ACCOUNT_ID",
+          loc."PRD_ACCT_SERVICE_CAT_SEQ" AS UBI
+      FROM circuit_keys ck
+      JOIN "PRD_ACCT_CMP_GRP" g
+        ON g."COMMON_LITEL_CKT" = ck.INPUT_CIRCUIT_ID
+      JOIN "LOC_CMP_GRP_XREF" x
+        ON x."COMPONENT_GROUP_CD" = g."COMPONENT_GROUP_CD"
+      AND x."COMPONENT_GRP_VAL"  = g."COMPONENT_GRP_VAL"
+      JOIN "LOCATION" loc
+        ON loc."LOCATION_ID" = x."LOCATION_ID"
+      JOIN "OES_CLIENT_SERVICE" ocs
+        ON ocs."PRODUCT_ACCOUNT_ID" = g."PRODUCT_ACCOUNT_ID"
+      JOIN params p
+        ON ocs."CUSTOMER_ACCT_ID" = p.customer_acct_id
+      WHERE loc."PRD_ACCT_SERVICE_CAT_SEQ" IS NOT NULL
+    ),
+
+    /* Step 2: Pull ALL component/service rows under same Product Account + UBI */
+    circuit_grp_union AS (
+      SELECT DISTINCT
+          i.INPUT_CIRCUIT_ID,
+          i.UBI,
+          g."PRODUCT_ACCOUNT_ID",
+          g."OCCURRENCE_NUMBER",
+          g."COMPONENT_GROUP_CD",
+          g."COMPONENT_GRP_VAL",
+          g."APPLICATION_CODE",
+          g."ACCESS_METHOD_CODE",
+          g."COMMON_LITEL_CKT" AS CIRCUIT_ID,
+          COALESCE(
+            (
+              SELECT DECODE(es."ENTITY_TYPE_CD", 'X', 'NETWORX', 'Q', 'SDP', NULL)
+              FROM "SERVICE_ELEMENT" se
+              JOIN "ENTITY_SERV_ELMT_REL" es
+                ON es."SERVICE_ELEMENT_ID" = se."SERVICE_ELEMENT_ID"
+              WHERE se."COMPONENT_GROUP_CD" = g."COMPONENT_GROUP_CD"
+                AND se."COMPONENT_GRP_VAL"  = g."COMPONENT_GRP_VAL"
+                AND es."ENTITY_TYPE_CD" IN ('Q', 'X')
+                AND ROWNUM < 2
+            ),
+            (
+              SELECT DECODE(es."ENTITY_TYPE_CD", 'X', 'NETWORX', 'Q', 'SDP', NULL)
+              FROM "SERVICE_ELEMENT" se
+              JOIN "ENTITY_SERV_ELMT_REL_HIST" es
+                ON es."SERVICE_ELEMENT_ID" = se."SERVICE_ELEMENT_ID"
+              WHERE se."COMPONENT_GROUP_CD" = g."COMPONENT_GROUP_CD"
+                AND se."COMPONENT_GRP_VAL"  = g."COMPONENT_GRP_VAL"
+                AND es."ENTITY_TYPE_CD" IN ('Q', 'X')
+                AND ROWNUM < 2
+            )
+          ) AS PLATFORM
+      FROM input_circuit_pa_ubi i
+      JOIN "PRD_ACCT_CMP_GRP" g
+        ON g."PRODUCT_ACCOUNT_ID" = i."PRODUCT_ACCOUNT_ID"
+      JOIN "LOC_CMP_GRP_XREF" x
+        ON x."COMPONENT_GROUP_CD" = g."COMPONENT_GROUP_CD"
+      AND x."COMPONENT_GRP_VAL"  = g."COMPONENT_GRP_VAL"
+      JOIN "LOCATION" loc
+        ON loc."LOCATION_ID" = x."LOCATION_ID"
+      AND loc."PRD_ACCT_SERVICE_CAT_SEQ" = i.UBI
+    ),
+
+    /* Step 3: Get distinct occurrences under that Product Account + UBI */
+    circuit_occurrences AS (
+      SELECT DISTINCT
+          INPUT_CIRCUIT_ID,
+          UBI,
+          "PRODUCT_ACCOUNT_ID",
+          "OCCURRENCE_NUMBER"
+      FROM circuit_grp_union
+    ),
+
+    /* Step 4: Billing rows for those occurrences */
+    circuit_bill_union AS (
+      SELECT
+          co.INPUT_CIRCUIT_ID,
+          co.UBI,
+          pac."PRODUCT_ACCOUNT_ID",
+          pac."OCCURRENCE_NUMBER",
+          pac."INSTALL_DATE",
+          pac."BILL_EFF_END_DATE",
+          'N' AS TPV_STAGE_IND,
+          pac."BILL_EFF_BGN_DATE"
+      FROM circuit_occurrences co
+      JOIN "PRD_ACCT_CMP" pac
+        ON pac."PRODUCT_ACCOUNT_ID" = co."PRODUCT_ACCOUNT_ID"
+      AND pac."OCCURRENCE_NUMBER"  = co."OCCURRENCE_NUMBER"
+
+      UNION ALL
+
+      SELECT
+          co.INPUT_CIRCUIT_ID,
+          co.UBI,
+          tps."PRODUCT_ACCOUNT_ID",
+          tps."OCCURRENCE_NUMBER",
+          tps."INSTALL_DATE",
+          tps."BILL_EFF_END_DATE",
+          'Y' AS TPV_STAGE_IND,
+          tps."BILL_EFF_BGN_DATE"
+      FROM circuit_occurrences co
+      JOIN "TPV_PAC_STAGE" tps
+        ON tps."PRODUCT_ACCOUNT_ID" = co."PRODUCT_ACCOUNT_ID"
+      AND tps."OCCURRENCE_NUMBER"  = co."OCCURRENCE_NUMBER"
+    ),
+
+    /* Step 5: Dedup billing only, not component/service rows */
+    circuit_bill_dedup AS (
+      SELECT *
+      FROM (
+        SELECT
+            bu.*,
+            ROW_NUMBER() OVER (
+              PARTITION BY
+                bu.INPUT_CIRCUIT_ID,
+                bu.UBI,
+                bu."PRODUCT_ACCOUNT_ID",
+                bu."OCCURRENCE_NUMBER"
+              ORDER BY
+                CASE WHEN bu."BILL_EFF_END_DATE" IS NULL THEN 0 ELSE 1 END,
+                bu."BILL_EFF_BGN_DATE" DESC NULLS LAST,
+                bu.TPV_STAGE_IND ASC
+            ) AS rn
+        FROM circuit_bill_union bu
+      )
+      WHERE rn = 1
+    ),
+
+    /* Step 6: Final circuit rows.
+      This preserves ALL service IDs and ALL circuit IDs under the resolved UBI + Product Account. */
+    circuit_final AS (
+      SELECT
+          ip.scenario AS SCENARIO_USED,
+          b."PRODUCT_ACCOUNT_ID",
+          g.UBI,
+          g."COMPONENT_GROUP_CD",
+          g.CIRCUIT_ID,
+          CASE
+            WHEN g."COMPONENT_GROUP_CD" IS NOT NULL
+            AND g."COMPONENT_GRP_VAL" IS NOT NULL
+            THEN g."COMPONENT_GROUP_CD" || g."COMPONENT_GRP_VAL"
+          END AS SERVICE_ID,
+          g."COMPONENT_GRP_VAL",
+          b."INSTALL_DATE",
+          CASE WHEN b."BILL_EFF_END_DATE" IS NULL THEN 'Y' ELSE 'N' END AS BILL_EFF_END_IS_NULL,
+          g."APPLICATION_CODE",
+          g."ACCESS_METHOD_CODE",
+          g.PLATFORM
+      FROM circuit_bill_dedup b
+      JOIN circuit_grp_union g
+        ON g.INPUT_CIRCUIT_ID       = b.INPUT_CIRCUIT_ID
+      AND g.UBI                    = b.UBI
+      AND g."PRODUCT_ACCOUNT_ID"   = b."PRODUCT_ACCOUNT_ID"
+      AND g."OCCURRENCE_NUMBER"    = b."OCCURRENCE_NUMBER"
+      CROSS JOIN input_profile ip
+      WHERE ip.scenario IN ('SINGLE_CIRCUIT', 'MULTI_CIRCUIT')
+    ),
+
+    /* ============================================================
+      COMBINE ALL SCENARIOS
+      ============================================================ */
+
+    base_rows AS (
+      SELECT * FROM s1_final
+      UNION ALL
+      SELECT * FROM circuit_final
+    ),
+
+    y_rows AS (
+      SELECT *
+      FROM base_rows
+      WHERE BILL_EFF_END_IS_NULL = 'Y'
+    ),
+
+    /* ============================================================
+      DISTINCT VALUE SETS FOR SINGLE ROW OUTPUT
+      ============================================================ */
+
+    d_scenario AS (
+      SELECT DISTINCT SCENARIO_USED
+      FROM y_rows
+      WHERE SCENARIO_USED IS NOT NULL
+    ),
+
+    d_product_account AS (
+      SELECT DISTINCT TO_CHAR(PRODUCT_ACCOUNT_ID) AS PRODUCT_ACCOUNT_ID
+      FROM y_rows
+      WHERE PRODUCT_ACCOUNT_ID IS NOT NULL
+    ),
+
+    d_ubi AS (
+      SELECT DISTINCT TO_CHAR(UBI) AS UBI
+      FROM y_rows
+      WHERE UBI IS NOT NULL
+    ),
+
+    d_component_group AS (
+      SELECT DISTINCT COMPONENT_GROUP_CD
+      FROM y_rows
+      WHERE COMPONENT_GROUP_CD IS NOT NULL
+    ),
+
+    d_circuit AS (
+      SELECT DISTINCT CIRCUIT_ID
+      FROM y_rows
+      WHERE CIRCUIT_ID IS NOT NULL
+    ),
+
+    d_service_id AS (
+      SELECT DISTINCT SERVICE_ID
+      FROM y_rows
+      WHERE SERVICE_ID IS NOT NULL
+    ),
+
+    d_vn_component_grp_val AS (
+      SELECT DISTINCT COMPONENT_GRP_VAL
+      FROM y_rows
+      WHERE COMPONENT_GROUP_CD = 'VN'
+        AND COMPONENT_GRP_VAL IS NOT NULL
+    ),
+
+    d_install_date AS (
+      SELECT DISTINCT TO_CHAR(INSTALL_DATE, 'YYYY-MM-DD') AS INSTALL_DATE
+      FROM y_rows
+      WHERE INSTALL_DATE IS NOT NULL
+    ),
+
+    d_application_code AS (
+      SELECT DISTINCT APPLICATION_CODE
+      FROM y_rows
+      WHERE APPLICATION_CODE IS NOT NULL
+    ),
+
+    d_access_method_code AS (
+      SELECT DISTINCT ACCESS_METHOD_CODE
+      FROM y_rows
+      WHERE ACCESS_METHOD_CODE IS NOT NULL
+    ),
+
+    d_platform AS (
+      SELECT DISTINCT PLATFORM
+      FROM y_rows
+      WHERE PLATFORM IS NOT NULL
+    )
+
+    /* ============================================================
+      FINAL SINGLE ROW OUTPUT
+      ============================================================ */
+
+    SELECT
+        (
+          SELECT MAX(SCENARIO_USED)
+          FROM d_scenario
+        ) AS SCENARIO_USED,
+
+        (
+          SELECT LISTAGG(PRODUCT_ACCOUNT_ID, ', ')
+                WITHIN GROUP (ORDER BY PRODUCT_ACCOUNT_ID)
+          FROM d_product_account
+        ) AS PRODUCT_ACCOUNT_ID,
+
+        (
+          SELECT LISTAGG(UBI, ', ')
+                WITHIN GROUP (ORDER BY UBI)
+          FROM d_ubi
+        ) AS UBI,
+
+        (
+          SELECT LISTAGG(COMPONENT_GROUP_CD, ', ')
+                WITHIN GROUP (ORDER BY COMPONENT_GROUP_CD)
+          FROM d_component_group
+        ) AS COMPONENT_GROUP_CD,
+
+        (
+          SELECT LISTAGG(CIRCUIT_ID, ', ')
+                WITHIN GROUP (ORDER BY CIRCUIT_ID)
+          FROM d_circuit
+        ) AS CIRCUIT_ID,
+
+        (
+          SELECT LISTAGG(SERVICE_ID, ', ')
+                WITHIN GROUP (ORDER BY SERVICE_ID)
+          FROM d_service_id
+        ) AS SERVICE_ID,
+
+        (
+          SELECT LISTAGG(COMPONENT_GRP_VAL, ', ')
+                WITHIN GROUP (ORDER BY COMPONENT_GRP_VAL)
+          FROM d_vn_component_grp_val
+        ) AS COMPONENT_GRP_VAL,
+
+        (
+          SELECT LISTAGG(INSTALL_DATE, ', ')
+                WITHIN GROUP (ORDER BY INSTALL_DATE)
+          FROM d_install_date
+        ) AS INSTALL_DATE,
+
+        'Y' AS BILL_EFF_END_IS_NULL,
+
+        (
+          SELECT LISTAGG(APPLICATION_CODE, ', ')
+                WITHIN GROUP (ORDER BY APPLICATION_CODE)
+          FROM d_application_code
+        ) AS APPLICATION_CODE,
+
+        (
+          SELECT LISTAGG(ACCESS_METHOD_CODE, ', ')
+                WITHIN GROUP (ORDER BY ACCESS_METHOD_CODE)
+          FROM d_access_method_code
+        ) AS ACCESS_METHOD_CODE,
+
+        (
+          SELECT LISTAGG(PLATFORM, ', ')
+                WITHIN GROUP (ORDER BY PLATFORM)
+          FROM d_platform
+        ) AS PLATFORM
+
+    FROM dual
+    WHERE EXISTS (
+      SELECT 1
+      FROM y_rows
+    )
+
+
+  
+  circuit_check_query: |
+    SELECT SERVICE_ID AS CIRCUIT_ID FROM OES_CLIENT_SERVICE WHERE CUSTOMER_ACCT_ID = :CUSTOMER_ACCT_ID
+
+# ---------------------------------------------------------------------------
+# CORE — core_get_circuit_order_status
+# ---------------------------------------------------------------------------
+core_get_circuit_order_status:
+  database:
+    port: 1521
+    user_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-USERNAME"
+    password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-CORE-PWD"
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      database:
+        password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-CORE-PWD-PROD"
+        host: "RACORAP30-SCAN.CORP.INTRANET"
+        service_name: "svc_cor01p"
+    nonprod:
+      enabled: true
+      database:
+        password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-CORE-PWD-PROD"
+        host: "RACORAP30-SCAN.CORP.INTRANET"
+        service_name: "svc_cor01p"
+    prod:
+      enabled: true
+      database:
+        host: "RACORAP30-SCAN.CORP.INTRANET"
+        service_name: "svc_cor01p"
+
+  # Carrier names that mark a circuit as hybrid (case-insensitive substring match
+  # against CARRIER_NAME). A match sets HYBRID = true in the tool output.
+  hybrid_carrier_names:
+    - "Level 3 Communications"
+    - "Level 3"
+    - "TW Telecom"
+    - "TimeWarner Telecom"
+
+  query: |
+    WITH order_data AS (
+    SELECT 
+        oh.order_id,
+        oh.customer_acct_id,
+        oh.order_status_cd,
+        ecx.circuit_id,
+        oh.order_type_cd,
+        oh.action_cd,
+        oh.related_order_id
+    FROM order_header oh
+        LEFT JOIN sls_ord_ver_hdr svh 
+            ON oh.order_id = svh.order_id
+        LEFT JOIN foa_ord_ver_hdr fvh 
+            ON oh.order_id = fvh.order_id
+        LEFT JOIN eng_ord_ver_hdr evh 
+            ON oh.order_id = evh.order_id
+        LEFT JOIN eng_circuit_xref ecx 
+            ON oh.order_id = ecx.order_id
+    WHERE ecx.circuit_id = :P_CIRCUIT_ID
+      AND (
+            EXISTS (
+                SELECT 1 
+                FROM ord_dates od1 
+                WHERE od1.order_id = oh.order_id
+            )
+            OR EXISTS (
+                SELECT 1 
+                FROM ord_dates_hist odh 
+                WHERE odh.order_id = oh.order_id
+            )
+          )
+      AND NOT EXISTS (
+            SELECT 1
+            FROM group_def gd
+                 JOIN group_members gm
+                   ON gd.group_id = gm.group_id
+            WHERE gd.group_type_id IN (804)
+              AND gm.member_id = oh.customer_acct_id
+          )
+    ),
+
+    install_order AS (
+        SELECT *
+        FROM (
+            SELECT 
+                od.*,
+                ROW_NUMBER() OVER (
+                    PARTITION BY od.circuit_id
+                    ORDER BY od.order_id
+                ) AS rn
+            FROM order_data od
+            WHERE od.order_type_cd = 'ENG'
+              AND od.action_cd = 'INS'
+        )
+        WHERE rn = 1
+    ),
+
+    order_summary AS (
+        SELECT
+            circuit_id,
+            MAX(customer_acct_id) AS customer_account_no,
+
+            LISTAGG(DISTINCT NVL(order_status_cd, 'NULL'), ', ')
+                WITHIN GROUP (ORDER BY NVL(order_status_cd, 'NULL')) AS order_status,
+
+            LISTAGG(DISTINCT NVL(order_type_cd, 'NULL'), ', ')
+                WITHIN GROUP (ORDER BY NVL(order_type_cd, 'NULL')) AS order_type,
+
+            LISTAGG(DISTINCT NVL(action_cd, 'NULL'), ', ')
+                WITHIN GROUP (ORDER BY NVL(action_cd, 'NULL')) AS order_action
+        FROM order_data
+        GROUP BY circuit_id
+    ),
+
+    meet_point_data AS (
+        SELECT
+            ce.circ_id AS circuit_id,
+            cp.loc,
+            cp.loc_type,
+            cp.npa,
+            cp.nxx,
+            ce.endpt_circ_id,
+            ce.endpt_circ_type_cd AS carrier_id,
+            oct.other_circ_dsc AS carrier_name,
+            ce.ccna_cd,
+            ce.meet_point_cd,
+            mpd.meet_point_dsc,
+            mpd.meet_point_ind,
+            ce.carrier_order_no,
+            ce.pon,
+            ce.due_dt,
+            ce.plant_test_dt,
+            ce.accept_dt,
+            ce.tirks_status_cd,
+            ce.tirks_process_status_cd
+        FROM circuit_endpoint ce
+            JOIN circuit_points cp
+              ON ce.circ_id = cp.circ_id
+            AND ce.loc = cp.loc
+            AND ce.loc_type = cp.loc_type
+            AND ce.issue_no = cp.issue_no
+
+            LEFT JOIN other_circ_types oct
+              ON ce.endpt_circ_type_cd = oct.other_circ_type
+
+            LEFT JOIN interface_control ic
+              ON ce.pon = ic.pon
+            AND ce.endpt_circ_type_cd = ic.icsc_val
+
+            LEFT JOIN meet_point_def mpd
+              ON ce.meet_point_cd = mpd.meet_point_cd
+
+        WHERE NVL(ce.pseudo_record_ind, '') <> 'Y'
+          AND ce.circ_id = :P_CIRCUIT_ID
+    ),
+
+    meet_point_summary AS (
+        SELECT
+            circuit_id,
+
+            LISTAGG(
+                DISTINCT 
+                NVL(meet_point_cd, 'BLANK') ||
+                CASE 
+                    WHEN meet_point_dsc IS NOT NULL 
+                    THEN ' - ' || meet_point_dsc
+                    ELSE NULL
+                END,
+                ', '
+            ) WITHIN GROUP (
+                ORDER BY NVL(meet_point_cd, 'BLANK')
+            ) AS meet_point_cd,
+
+            LISTAGG(
+                DISTINCT NVL(carrier_name, 'NO CARRIER NAME'),
+                ', '
+            ) WITHIN GROUP (
+                ORDER BY NVL(carrier_name, 'NO CARRIER NAME')
+            ) AS carrier_name,
+
+            LISTAGG(
+                DISTINCT NVL(loc, 'NO LOCATION ID'),
+                ', '
+            ) WITHIN GROUP (
+                ORDER BY NVL(loc, 'NO LOCATION ID')
+            ) AS location_id,
+
+            LISTAGG(
+                DISTINCT NVL(endpt_circ_id, 'NO CARRIER CIRCUIT ID'),
+                ', '
+            ) WITHIN GROUP (
+                ORDER BY NVL(endpt_circ_id, 'NO CARRIER CIRCUIT ID')
+            ) AS carrier_circuit_id
+
+        FROM meet_point_data
+        GROUP BY circuit_id
+    )
+
+    SELECT
+        os.circuit_id,
+        os.customer_account_no,
+        os.order_status,
+        os.order_type,
+        os.order_action,
+
+        io.order_id AS install_order_id,
+        io.order_status_cd AS install_order_status,
+
+        NVL(mps.meet_point_cd, 'NO MEET POINT DATA FOUND') AS meet_point_cd,
+        NVL(mps.carrier_name, 'NO CARRIER DATA FOUND') AS carrier_name,
+        NVL(mps.location_id, 'NO LOCATION ID FOUND') AS location_id,
+        NVL(mps.carrier_circuit_id, 'NO CARRIER CIRCUIT ID FOUND') AS carrier_circuit_id
+
+    FROM order_summary os
+    LEFT JOIN install_order io
+          ON os.circuit_id = io.circuit_id
+    LEFT JOIN meet_point_summary mps
+          ON os.circuit_id = mps.circuit_id
+
+# ---------------------------------------------------------------------------
+# EFLOW — eflow_get_order_details
+# ---------------------------------------------------------------------------
+eflow_get_order_details:
+  database:
+    port: 1521
+    user_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-USERNAME"
+    password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-EFLOW-PWD"
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      database:
+        password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-EFLOW-PWD-PROD"
+        host: "RACORAP31-SCAN.CORP.INTRANET"
+        service_name: "svc_eflow01p"
+    nonprod:
+      enabled: true
+      database:
+        password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-EFLOW-PWD-PROD"
+        host: "RACORAP31-SCAN.CORP.INTRANET"
+        service_name: "svc_eflow01p"
+    prod:
+      enabled: true
+      database:
+        host: "RACORAP31-SCAN.CORP.INTRANET"
+        service_name: "svc_eflow01p"
+
+  query: |
+    SELECT SERVICE_TYPE_Cd, GROUP_SLS_ORD_ID
+    FROM order_header
+    WHERE order_id = :order_id
+
+# ---------------------------------------------------------------------------
+# LIMS — lims_get_service_status
+# ---------------------------------------------------------------------------
+lims_get_service_status:
+  database:
+    port: 1521
+    user_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-USERNAME"
+    password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-LIMS-PWD"
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      database:
+        password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-LIMS-PWD-PROD"
+        host: "RACORAP30-SCAN.CORP.INTRANET"
+        service_name: "svc_fe01p"
+    nonprod:
+      enabled: true
+      database:
+        password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-LIMS-PWD-PROD"
+        host: "RACORAP30-SCAN.CORP.INTRANET"
+        service_name: "svc_fe01p"
+    prod:
+      enabled: true
+      database:
+        host: "RACORAP30-SCAN.CORP.INTRANET"
+        service_name: "svc_fe01p"
+
+  query: |
+    SELECT
+    PC_ID,
+    ISSUE_NO,
+    ACTINS_DATE,
+    ACTREM_DATE,
+    ENGINEERING_ORDER_ID,
+    STATUS
+    FROM (
+        SELECT
+            csh.PC_ID,
+            csh.ISSUE_NO,
+            csh.ACTINS_DATE,
+            csh.ACTREM_DATE,
+            csh.ENGINEERING_ORDER_ID,
+            CASE
+                WHEN csh.ACTINS_DATE IS NULL AND csh.ACTREM_DATE IS NULL THEN 'Pending'
+                WHEN csh.ACTREM_DATE IS NULL THEN 'InService'
+                ELSE 'Disconnected'
+            END AS STATUS,
+            ROW_NUMBER() OVER (
+                PARTITION BY csh.PC_ID
+                ORDER BY
+                    CASE WHEN csh.ACTREM_DATE IS NULL THEN 1 ELSE 2 END,
+                    csh.ACTINS_DATE DESC
+            ) AS rn
+        FROM CIRC_STAT_HIST csh
+        WHERE csh.PC_ID = :service_id
+    )
+    WHERE rn = 1
+
+# ---------------------------------------------------------------------------
+# FUSION — fusion_get_csp_contact
+# ---------------------------------------------------------------------------
+fusion_get_csp_contact:
+  # CSP contact details are read from the CDW01P Oracle database. The OAuth `api`
+  # section is retained solely to fetch customer-account industry fields.
+  database:
+    port: 1521
+    host: "azxdb02-9v3ww-scan.corp.intranet"
+    service_name: "CDW01P_USERS"
+    user_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-USERNAME"
+    password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-CDW-PWD"
+  api:
+    user_secret_name: "FUSION-KMDS-CONSUMER-KEY"
+    password_secret_name: "FUSION-KMDS-CONSUMER-SECRET"
+    timeout: 30
+  # Preferred contact roles in priority order. The first role present in the
+  # query results is selected; if none match, no contact is returned.
+  role_priority:
+    - "Customer Success Professional"
+    - "Account Manager"
+  query: |
+    SELECT DISTINCT
+      CUST.CUST_NAME AS customerName,
+      CUST.CUST_NBR AS customerNumber,
+      EMP.EMP_FIRST_NAME,
+      EMP.EMP_LAST_NAME,
+      SCR.ROLE_NAME,
+      EMP.EMP_JOB_TITLE_NAME,
+      EMP.EMP_EMAIL_ADDR,
+      EMP.EMP_PHONE_NBR,
+      C.CONTACT_ODS_ID || '-' || SCR.ROLE_NAME || '-' || SCR.CONTEXT_TYP || '-' ||
+      SCR.DW_SOURCE_SYSTEM_CD || '-' || CUST.CUST_NBR AS ID
+    FROM CODS.CONTACT C
+      INNER JOIN CODS.SOURCE_CONTACT SC
+          ON C.CONTACT_ODS_ID = SC.CONTACT_ODS_ID
+      INNER JOIN CODS.SOURCE_CONTACT_ROLE SCR
+          ON SC.SOURCE_CONTACT_ODS_ID = SCR.SOURCE_CONTACT_ODS_ID
+      INNER JOIN CODS.CUSTOMER CUST
+          ON SCR.CUST_ODS_ID = CUST.CUST_ODS_ID
+      INNER JOIN CODS.EMPLOYEE EMP
+          ON EMP.EMPLOYEE_ODS_ID = C.EMPLOYEE_ODS_ID
+    WHERE CUST.CUST_NBR = :CUST_NBR
+      AND SC.SOURCE_CONTACT_STATUS_CD = 'Active'
+      AND EMP.EMP_STATUS_CD = 'Active'
+      AND SCR.DW_SOURCE_SYSTEM_CD = 'SFDC'
+      AND SCR.CONTEXT_TYP = 'ACCOUNT_TEAM'
+      AND SCR.ROLE_NAME IN ('Customer Success Professional',
+                            'Account Manager')
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      api:
+        user_secret_name: "FUSION-KMDS-CONSUMER-KEY-PROD"
+        password_secret_name: "FUSION-KMDS-CONSUMER-SECRET-PROD"
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        customer_account_url: "https://api.corp.intranet/DataServices/v1/Search/customerBillAccountNumber"
+    nonprod:
+      enabled: true
+      api:
+        user_secret_name: "FUSION-KMDS-CONSUMER-KEY-PROD"
+        password_secret_name: "FUSION-KMDS-CONSUMER-SECRET-PROD"
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        customer_account_url: "https://api.corp.intranet/DataServices/v1/Search/customerBillAccountNumber"
+    prod:
+      enabled: true
+      api:
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        customer_account_url: "https://api.corp.intranet/DataServices/v1/Search/customerBillAccountNumber"
+
+# ---------------------------------------------------------------------------
+# SDP — sdp_submit_sales_order_disconnect
+# ---------------------------------------------------------------------------
+sdp_submit_sales_order_disconnect:
+  api:
+    user_secret_name: "SDP-CONSUMER-KEY"
+    password_secret_name: "SDP-CONSUMER-SECRET"
+    timeout: 30
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      api:
+        host: "apicc-test1.gcl.corp.intranet"
+        token_url: "https://apicc-test1.gcl.corp.intranet/oauth/token?grant_type=client_credentials"
+        soap_url: "https://apicc-test1.gcl.corp.intranet/Customer/v1/Ordering/salesOrderDisconnect"
+    nonprod:
+      enabled: true
+      api:
+        host: "apicc-test1.gcl.corp.intranet"
+        token_url: "https://apicc-test1.gcl.corp.intranet/oauth/token?grant_type=client_credentials"
+        soap_url: "https://apicc-test1.gcl.corp.intranet/Customer/v1/Ordering/salesOrderDisconnect"
+    prod:
+      enabled: false
+      api:
+        host: "REPLACE_WITH_PROD_API_HOST"                                                                # TODO: set PROD host
+        token_url: "REPLACE_WITH_PROD_TOKEN_URL"                                                          # TODO: set PROD url
+        soap_url: "REPLACE_WITH_PROD_SOAP_URL"                                                            # TODO: set PROD url
+
+# ---------------------------------------------------------------------------
+# SWIFT — swift_get_product_details
+# ---------------------------------------------------------------------------
+swift_get_product_details:
+  api:
+    user_secret_name: "OPSCONSOLE-CONSUMER-KEY"
+    password_secret_name: "OPSCONSOLE-CONSUMER-SECRET"
+    api_key_param: "api_key"
+    timeout: 30
+  environments:
+    development:
+      enabled: true
+      api:
+        host: "api-test1.test.intranet"
+        token_url: "https://api-test1.test.intranet/oauth/token?grant_type=client_credentials"
+        product_package_url: "https://api-test1.test.intranet/Customer/v3/Ordering/transaction/{transaction_id}/productPackage"
+    nonprod:
+      enabled: true
+      api:
+        host: "api-test1.test.intranet"
+        token_url: "https://api-test1.test.intranet/oauth/token?grant_type=client_credentials"
+        product_package_url: "https://api-test1.test.intranet/Customer/v3/Ordering/transaction/{transaction_id}/productPackage"
+    prod:
+      enabled: false
+      api:
+        host: "swiftservicesenv2:9000"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        product_package_url: "https://swiftservicesenv2:9000/Customer/v3/Ordering/transaction/{transaction_id}/productPackage"
+
+# ---------------------------------------------------------------------------
+# SWIFT — swift_get_inventory_status
+# ---------------------------------------------------------------------------
+swift_get_inventory_status:
+  api:
+    user_secret_name: "OPSCONSOLE-CONSUMER-KEY"
+    password_secret_name: "OPSCONSOLE-CONSUMER-SECRET"
+    api_key_param: "api_key"
+    timeout: 30
+  environments:
+    development:
+      enabled: true
+      api:
+        host: "api-test1.test.intranet"
+        token_url: "https://api-test1.test.intranet/oauth/token?grant_type=client_credentials"
+        inventory_url: "https://api-test1.test.intranet/Customer/v3/Ordering/inventory/productPackage/{product_package_id}/inventoryStatus"
+    nonprod:
+      enabled: true
+      api:
+        host: "api-test1.test.intranet"
+        token_url: "https://api-test1.test.intranet/oauth/token?grant_type=client_credentials"
+        inventory_url: "https://api-test1.test.intranet/Customer/v3/Ordering/inventory/productPackage/{product_package_id}/inventoryStatus"
+    prod:
+      enabled: true
+      api:
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        inventory_url: "https://api.corp.intranet/Customer/v3/Ordering/inventory/productPackage/{product_package_id}/inventoryStatus"
+
+# ---------------------------------------------------------------------------
+# OPSCONSOLE — opsconsole_get_ticket_details
+# ---------------------------------------------------------------------------
+opsconsole_get_ticket_details:
+  api:
+    user_secret_name: "OPSCONSOLE-CONSUMER-KEY"
+    password_secret_name: "OPSCONSOLE-CONSUMER-SECRET"
+    timeout: 30
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      api:
+        host: "api-test1.test.intranet"
+        token_url: "https://api-test1.test.intranet/oauth/token?grant_type=client_credentials"
+        ticket_url: "https://api-test1.test.intranet/ServiceAssurance/v3/Trouble/ticket/{ticket_id}?fields=closure%2Cvoice%2Coutage%2Cslas%2Cbilling%2Ccustomer%2Cowner%2Coriginator%2Cservice%2Cproduct%2Cebond%2CflashNotes%2Ccontact%2Cpremise%2Cnotes%2CactivityLogs%2CemailIn%2Cattachments%2Csummary%2Cevents%2CrelatedTickets%2CchildTickets%2Cnotes%2Clayer1%2Cclli%2CadditionalCaseAttributes%2Cvendors%2Cmartens%2CpartnerInfo%2Cinvoice%2CrepairMilestone%2Cleader%2Cfollowers%2CoptedInBilling%2CfiberCut%2CrelatedFiberCut"
+      
+    nonprod:
+      enabled: true
+      api:
+        user_secret_name: "OPSCONSOLE-CONSUMER-KEY-PROD"
+        password_secret_name: "OPSCONSOLE-CONSUMER-SECRET-PROD"
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        ticket_url: "https://api.corp.intranet/ServiceAssurance/v3/Trouble/ticket/{ticket_id}?fields=closure%2Cvoice%2Coutage%2Cslas%2Cbilling%2Ccustomer%2Cowner%2Coriginator%2Cservice%2Cproduct%2Cebond%2CflashNotes%2Ccontact%2Cpremise%2Cnotes%2CactivityLogs%2CemailIn%2Cattachments%2Csummary%2Cevents%2CrelatedTickets%2CchildTickets%2Cnotes%2Clayer1%2Cclli%2CadditionalCaseAttributes%2Cvendors%2Cmartens%2CpartnerInfo%2Cinvoice%2CrepairMilestone%2Cleader%2Cfollowers%2CoptedInBilling%2CfiberCut%2CrelatedFiberCut"
+    prod:
+      enabled: true
+      api:
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        ticket_url: "https://api.corp.intranet/ServiceAssurance/v3/Trouble/ticket/{ticket_id}?fields=closure%2Cvoice%2Coutage%2Cslas%2Cbilling%2Ccustomer%2Cowner%2Coriginator%2Cservice%2Cproduct%2Cebond%2CflashNotes%2Ccontact%2Cpremise%2Cnotes%2CactivityLogs%2CemailIn%2Cattachments%2Csummary%2Cevents%2CrelatedTickets%2CchildTickets%2Cnotes%2Clayer1%2Cclli%2CadditionalCaseAttributes%2Cvendors%2Cmartens%2CpartnerInfo%2Cinvoice%2CrepairMilestone%2Cleader%2Cfollowers%2CoptedInBilling%2CfiberCut%2CrelatedFiberCut"
+
+# ---------------------------------------------------------------------------
+# OPSCONSOLE — opsconsole_get_queue_name
+# ---------------------------------------------------------------------------
+opsconsole_get_queue_name:
+  api:
+    user_secret_name: "OPSCONSOLE-CONSUMER-KEY"
+    password_secret_name: "OPSCONSOLE-CONSUMER-SECRET"
+    timeout: 30
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      api:
+        host: "api-test1.test.intranet"
+        token_url: "https://api-test1.test.intranet/oauth/token?grant_type=client_credentials"
+        ticket_url: "https://api-test1.test.intranet/ServiceAssurance/v3/Trouble/ticket/{ticket_id}"
+    nonprod:
+      enabled: true
+      api:
+        user_secret_name: "OPSCONSOLE-CONSUMER-KEY-PROD"
+        password_secret_name: "OPSCONSOLE-CONSUMER-SECRET-PROD"
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        ticket_url: "https://api.corp.intranet/ServiceAssurance/v3/Trouble/ticket/{ticket_id}"
+    prod:
+      enabled: true
+      api:
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        ticket_url: "https://api.corp.intranet/ServiceAssurance/v3/Trouble/ticket/{ticket_id}"
+
+# ---------------------------------------------------------------------------
+# OPSCONSOLE — opsconsole_get_ticket_queue
+# ---------------------------------------------------------------------------
+opsconsole_get_ticket_queue:
+  api:
+    user_secret_name: "OPSCONSOLE-CONSUMER-KEY"
+    password_secret_name: "OPSCONSOLE-CONSUMER-SECRET"
+    timeout: 30
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      api:
+        host: "api-test1.test.intranet"
+        token_url: "https://api-test1.test.intranet/oauth/token?grant_type=client_credentials"
+        ticket_header_url: "https://api-test1.test.intranet/ServiceAssurance/v3/Trouble/ticketHeader"
+    nonprod:
+      enabled: true
+      api:
+        user_secret_name: "OPSCONSOLE-CONSUMER-KEY-PROD"
+        password_secret_name: "OPSCONSOLE-CONSUMER-SECRET-PROD"
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        ticket_header_url: "https://api.corp.intranet/ServiceAssurance/v3/Trouble/ticketHeader"
+    prod:
+      enabled: true
+      api:
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        ticket_header_url: "https://api.corp.intranet/ServiceAssurance/v3/Trouble/ticketHeader"
+
+
+udl_get_order_summary:
+  api:
+    user_secret_name: "OPSCONSOLE-CONSUMER-KEY"
+    password_secret_name: "OPSCONSOLE-CONSUMER-SECRET" # Using the same as in config_development.py
+    timeout: 30
+    udl_user: "RG"
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      api:
+        host: "api-test1.test.intranet"
+        token_url: "https://api-test1.test.intranet/oauth/token?grant_type=client_credentials"
+        order_summary_url: "https://api-test1.test.intranet/Enterprise/v1/DataServices/orderSummary"
+    nonprod:
+      enabled: true
+      api:
+        host: "api-test1.test.intranet"
+        token_url: "https://api-test1.test.intranet/oauth/token?grant_type=client_credentials"
+        order_summary_url: "https://api-test1.test.intranet/Enterprise/v1/DataServices/orderSummary"
+    prod:
+      enabled: false
+      api:
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        order_summary_url: "https://api.corp.intranet/Enterprise/v1/DataServices/orderSummary"
+
+# ---------------------------------------------------------------------------
+# CNS / KAFKA — cns_send_message
+# ---------------------------------------------------------------------------
+cns_send_message:
+  kafka:
+    timeout: 60
+  environments:
+    development:
+      enabled: true
+    nonprod:
+      enabled: true
+    prod:
+      enabled: false
+
+
+udl_consumer:
+  kafka:
+    timeout: 60
+    
+sdp_get_order_details:
+  api:
+    user_secret_name: "SDP-CONSUMER-KEY"
+    password_secret_name: "SDP-CONSUMER-SECRET"
+    calling_application_key: "0AZAJkN5GLRFptYCSyIzUBBS0TKPaAXD"
+    timeout: 30
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      api:
+        token_url: "https://apicc-test1.gcl.corp.intranet/oauth/token?grant_type=client_credentials"
+        soap_url: "https://apicc-test1.gcl.corp.intranet/Customer/v1/Ordering/getSalesOrderXML"
+    nonprod:
+      enabled: true
+      api:
+        token_url: "https://apicc-test1.gcl.corp.intranet/oauth/token?grant_type=client_credentials"
+        soap_url: "https://apicc-test1.gcl.corp.intranet/Customer/v1/Ordering/getSalesOrderXML"
+    prod:
+      enabled: false
+      api:
+        token_url: "REPLACE_WITH_PROD_TOKEN_URL"                                                          # TODO: set PROD url
+        soap_url: "REPLACE_WITH_PROD_SOAP_URL"                                                            # TODO: set PROD url
+
+
+
+sdp_get_ticket_status:
+  api:
+    user_secret_name: "SDP-CONSUMER-KEY"
+    password_secret_name: "SDP-CONSUMER-SECRET"
+    calling_application_key: "0AZAJkN5GLRFptYCSyIzUBBS0TKPaAXD"
+    timeout: 30
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      api:
+        token_url: "https://apicc-test1.gcl.corp.intranet/oauth/token?grant_type=client_credentials"
+        soap_url: "https://apicc-test1.gcl.corp.intranet/Customer/v1/Ordering/getSalesOrderXML"
+    nonprod:
+      enabled: true
+      api:
+        token_url: "https://apicc-test1.gcl.corp.intranet/oauth/token?grant_type=client_credentials"
+        soap_url: "https://apicc-test1.gcl.corp.intranet/Customer/v1/Ordering/getSalesOrderXML"
+    prod:
+      enabled: false
+      api:
+        token_url: "REPLACE_WITH_PROD_TOKEN_URL"                                                          # TODO: set PROD url
+        soap_url: "REPLACE_WITH_PROD_SOAP_URL"                                                            # TODO: set PROD url
+
+# ---------------------------------------------------------------------------
+# INID — get_inid_circuit_details
+# ---------------------------------------------------------------------------
+get_inid_circuit_details:
+  api:
+    user_secret_name: "INID-MESHAPI-CLIENT-ID"
+    password_secret_name: "INID-MESHAPI-CLIENT-SECRET"
+    mesh_userid_secret_name: "INID-MESHAPI-USERID"
+    timeout: 30
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      api:
+        token_url: "https://api-inid.azurewebsites.net/api/GroomsDB/oauth2/v2.0/token"
+        rest_url: "https://api-inid.azurewebsites.net/api/GroomsDB/MeshAPI"
+    nonprod:
+      enabled: true
+      api:
+        token_url: "https://api-inid.azurewebsites.net/api/GroomsDB/oauth2/v2.0/token"
+        rest_url: "https://api-inid.azurewebsites.net/api/GroomsDB/MeshAPI"
+    prod:
+      enabled: true
+      api:
+        token_url: "https://api-inid.azurewebsites.net/api/GroomsDB/oauth2/v2.0/token"
+        rest_url: "https://api-inid.azurewebsites.net/api/GroomsDB/MeshAPI"
+
+# ---------------------------------------------------------------------------
+# SWIFT — swift_ticket_validation
+# ---------------------------------------------------------------------------
+swift_ticket_validation:
+  database:
+    port: 1521
+    user_secret_name: "INID-MESHAPI-USERID"
+    password_secret_name: "DLHEO-ENTDISCO-SERVICEACCT-DATABASE-ERDB01P-PWD"
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      database:
+        host: "Y16-10B1.IDC1.LEVEL3.COM"
+        service_name: "ERDB01P"
+    nonprod:
+      enabled: true
+      database:
+        host: "Y16-10B1.IDC1.LEVEL3.COM"
+        service_name: "ERDB01P"
+    prod:
+      enabled: false
+      database:
+        host: "Y16-10B1.IDC1.LEVEL3.COM"
+        service_name: "ERDB01P"
+
+  query: |
+    WITH
+    input_values AS (
+        SELECT
+              LEVEL AS input_sequence,
+              TRIM(
+                  REGEXP_SUBSTR(
+                      :SERVICE_INPUT,
+                      '[^,]+',
+                      1,
+                      LEVEL
+                  )
+              ) AS service_input
+        FROM dual
+        CONNECT BY REGEXP_SUBSTR(
+                      :SERVICE_INPUT,
+                      '[^,]+',
+                      1,
+                      LEVEL
+                  ) IS NOT NULL
+    ),
+    dedup_input_values AS (
+        SELECT
+              service_input,
+              MIN(input_sequence) AS input_sequence
+        FROM input_values
+        WHERE service_input IS NOT NULL
+        GROUP BY service_input
+    ),
+    property_matches AS (
+        SELECT
+              iv.input_sequence,
+              iv.service_input,
+              pp.transaction_id,
+              pp.product_instance_id,
+              pp.action,
+              pp.property_name,
+              pp.property_value,
+              pp.modified_date
+        FROM dedup_input_values iv
+        JOIN SWIFT_STAGE.PRODUCT_PROPERTIES pp
+          ON pp.property_value LIKE iv.service_input || '%'
+        WHERE pp.property_name = 'Service_Alias'
+          AND pp.property_value <> 'Not Found'
+    ),
+    core_matches AS (
+        SELECT
+              pm.input_sequence,
+              pm.service_input,
+              pi.product_package_id,
+              pm.transaction_id,
+              pm.product_instance_id,
+              pm.action,
+              pm.property_name,
+              pm.property_value,
+              pm.modified_date,
+              pt.customer_id,
+              pt.status
+        FROM property_matches pm
+        JOIN SWIFT_STAGE.PRODUCT_INSTANCE pi
+          ON pi.product_instance_id = pm.product_instance_id
+        JOIN SWIFT_STAGE.PRODUCT_TRANSACTION pt
+          ON pt.transaction_id = pm.transaction_id
+    ),
+    matched_transactions AS (
+        SELECT DISTINCT
+              transaction_id
+        FROM core_matches
+        WHERE transaction_id IS NOT NULL
+    ),
+    matched_order_details AS (
+        SELECT DISTINCT
+              pd.transaction_id,
+              pd.order_type
+        FROM SWIFT_STAGE.ORDER_PACKAGE_DETAIL pd
+        JOIN matched_transactions mt
+          ON mt.transaction_id = pd.transaction_id
+        WHERE pd.order_type IS NOT NULL
+    ),
+    main_candidate_rows AS (
+        SELECT DISTINCT
+              cm.input_sequence,
+              cm.service_input,
+              cm.product_package_id,
+              cm.transaction_id,
+              cm.product_instance_id,
+              cm.action,
+              cm.property_name,
+              cm.property_value,
+              cm.modified_date,
+              cm.customer_id,
+              cm.status,
+              od.order_type
+        FROM core_matches cm
+        JOIN matched_order_details od
+          ON od.transaction_id = cm.transaction_id
+    ),
+    ranked_main_rows AS (
+        SELECT
+              mcr.*,
+              DENSE_RANK() OVER (
+                  PARTITION BY mcr.service_input
+                  ORDER BY
+                      mcr.modified_date DESC NULLS LAST,
+                      mcr.transaction_id DESC
+              ) AS transaction_rank
+        FROM main_candidate_rows mcr
+    ),
+    main_matching_rows AS (
+        SELECT
+              DISTINCT
+              input_sequence,
+              service_input,
+              product_package_id,
+              transaction_id,
+              product_instance_id,
+              action,
+              property_name,
+              property_value,
+              customer_id,
+              status,
+              order_type
+        FROM ranked_main_rows
+        WHERE transaction_rank = 1
+    ),
+    numeric_fallback_input AS (
+        SELECT
+              CASE
+                  WHEN INSTR(TRIM(:SERVICE_INPUT), ',') = 0
+                    AND REGEXP_LIKE(
+                            TRIM(:SERVICE_INPUT),
+                            '^[0-9]+$'
+                        )
+                  THEN TO_NUMBER(TRIM(:SERVICE_INPUT))
+                  ELSE NULL
+              END AS product_package_id
+        FROM dual
+    ),
+
+    fallback_candidate_rows AS (
+        SELECT DISTINCT
+              1 AS input_sequence,
+              TRIM(:SERVICE_INPUT) AS service_input,
+              pi.product_package_id,
+              pp.transaction_id,
+              pp.product_instance_id,
+              pp.action,
+              pp.modified_date,
+              CAST(NULL AS VARCHAR2(4000)) AS property_name,
+              CAST(NULL AS VARCHAR2(4000)) AS property_value,
+              pt.customer_id,
+              pt.status,
+              pd.order_type
+        FROM numeric_fallback_input nfi
+        JOIN SWIFT_STAGE.PRODUCT_INSTANCE pi
+          ON pi.product_package_id = nfi.product_package_id
+        JOIN SWIFT_STAGE.PRODUCT_PROPERTIES pp
+          ON pp.product_instance_id = pi.product_instance_id
+        JOIN SWIFT_STAGE.PRODUCT_TRANSACTION pt
+          ON pt.transaction_id = pp.transaction_id
+        JOIN SWIFT_STAGE.ORDER_PACKAGE_DETAIL pd
+          ON pd.transaction_id = pp.transaction_id
+        WHERE nfi.product_package_id IS NOT NULL
+          AND pd.order_type IS NOT NULL
+          AND NOT EXISTS (
+                  SELECT 1
+                  FROM main_matching_rows
+              )
+    ),
+
+    ranked_fallback_rows AS (
+        SELECT
+              fcr.*,
+              DENSE_RANK() OVER (
+                  PARTITION BY fcr.product_package_id
+                  ORDER BY
+                      fcr.modified_date DESC NULLS LAST,
+                      fcr.transaction_id DESC
+              ) AS transaction_rank
+        FROM fallback_candidate_rows fcr
+    ),
+
+    fallback_matching_rows AS (
+        SELECT DISTINCT
+              input_sequence,
+              service_input,
+              product_package_id,
+              transaction_id,
+              product_instance_id,
+              action,
+              property_name,
+              property_value,
+              customer_id,
+              status,
+              order_type
+        FROM ranked_fallback_rows
+        WHERE transaction_rank = 1
+    ),
+
+    matching_rows AS (
+        SELECT
+              input_sequence,
+              service_input,
+              product_package_id,
+              transaction_id,
+              product_instance_id,
+              action,
+              property_name,
+              property_value,
+              customer_id,
+              status,
+              order_type
+        FROM main_matching_rows
+
+        UNION ALL
+
+        SELECT
+              input_sequence,
+              service_input,
+              product_package_id,
+              transaction_id,
+              product_instance_id,
+              action,
+              property_name,
+              property_value,
+              customer_id,
+              status,
+              order_type
+        FROM fallback_matching_rows
+    ),
+
+    d_product_package_id AS (
+        SELECT
+              product_package_id,
+              MIN(input_sequence) AS input_sequence
+        FROM matching_rows
+        WHERE product_package_id IS NOT NULL
+        GROUP BY product_package_id
+    ),
+
+    d_transaction_id AS (
+        SELECT
+              transaction_id,
+              MIN(input_sequence) AS input_sequence
+        FROM matching_rows
+        WHERE transaction_id IS NOT NULL
+        GROUP BY transaction_id
+    ),
+
+    d_product_instance_id AS (
+        SELECT
+              product_instance_id,
+              MIN(input_sequence) AS input_sequence
+        FROM matching_rows
+        WHERE product_instance_id IS NOT NULL
+        GROUP BY product_instance_id
+    ),
+
+    d_action AS (
+        SELECT
+              action,
+              MIN(input_sequence) AS input_sequence
+        FROM matching_rows
+        WHERE action IS NOT NULL
+        GROUP BY action
+    ),
+
+    d_property_name AS (
+        SELECT
+              property_name,
+              MIN(input_sequence) AS input_sequence
+        FROM matching_rows
+        WHERE property_name IS NOT NULL
+        GROUP BY property_name
+    ),
+
+    d_property_value AS (
+        SELECT
+              property_value,
+              MIN(input_sequence) AS input_sequence
+        FROM matching_rows
+        WHERE property_value IS NOT NULL
+        GROUP BY property_value
+    ),
+
+    d_customer_id AS (
+        SELECT
+              customer_id,
+              MIN(input_sequence) AS input_sequence
+        FROM matching_rows
+        WHERE customer_id IS NOT NULL
+        GROUP BY customer_id
+    ),
+
+    d_status AS (
+        SELECT
+              status,
+              MIN(input_sequence) AS input_sequence
+        FROM matching_rows
+        WHERE status IS NOT NULL
+        GROUP BY status
+    ),
+
+    d_order_type AS (
+        SELECT
+              order_type,
+              MIN(input_sequence) AS input_sequence
+        FROM matching_rows
+        WHERE order_type IS NOT NULL
+        GROUP BY order_type
+    )
+    SELECT
+        :CUSTOMER_NUMBER AS customer_number,
+
+        (
+            SELECT LISTAGG(
+                      TO_CHAR(product_package_id),
+                      ','
+                  ) WITHIN GROUP (
+                      ORDER BY input_sequence, product_package_id
+                  )
+            FROM d_product_package_id
+        ) AS product_package_id,
+
+        (
+            SELECT LISTAGG(
+                      TO_CHAR(transaction_id),
+                      ','
+                  ) WITHIN GROUP (
+                      ORDER BY input_sequence, transaction_id
+                  )
+            FROM d_transaction_id
+        ) AS transaction_id,
+
+        (
+            SELECT LISTAGG(
+                      TO_CHAR(product_instance_id),
+                      ','
+                  ) WITHIN GROUP (
+                      ORDER BY input_sequence, product_instance_id
+                  )
+            FROM d_product_instance_id
+        ) AS product_instance_id,
+
+        (
+            SELECT LISTAGG(
+                      action,
+                      ','
+                  ) WITHIN GROUP (
+                      ORDER BY input_sequence, action
+                  )
+            FROM d_action
+        ) AS action,
+
+        (
+            SELECT LISTAGG(
+                      property_name,
+                      ','
+                  ) WITHIN GROUP (
+                      ORDER BY input_sequence, property_name
+                  )
+            FROM d_property_name
+        ) AS property_name,
+
+        (
+            SELECT LISTAGG(
+                      property_value,
+                      ','
+                  ) WITHIN GROUP (
+                      ORDER BY input_sequence, property_value
+                  )
+            FROM d_property_value
+        ) AS property_value,
+
+        (
+            SELECT LISTAGG(
+                      TO_CHAR(customer_id),
+                      ','
+                  ) WITHIN GROUP (
+                      ORDER BY input_sequence, customer_id
+                  )
+            FROM d_customer_id
+        ) AS customer_id,
+            (
+            SELECT LISTAGG(
+                      status,
+                      ','
+                  ) WITHIN GROUP (
+                      ORDER BY input_sequence, status
+                  )
+            FROM d_status
+        ) AS status,
+        (
+            SELECT LISTAGG(
+                      order_type,
+                      ','
+                  ) WITHIN GROUP (
+                      ORDER BY input_sequence, order_type
+                  )
+            FROM d_order_type
+        ) AS order_type
+
+    FROM dual
+    WHERE EXISTS (
+        SELECT 1
+        FROM matching_rows
+    )
+
+# ---------------------------------------------------------------------------
+# XLR — get_xlr_details
+# ---------------------------------------------------------------------------
+get_xlr_details:
+  api:
+    user_secret_name: "OPSCONSOLE-CONSUMER-KEY"
+    password_secret_name: "OPSCONSOLE-CONSUMER-SECRET"
+    timeout: 30
+  # Env-specific values merged over the base config by tool_config_loader
+  # based on APP_ENV (development | nonprod | prod).
+  environments:
+    development:
+      enabled: true
+      api:
+        user_secret_name: "OPSCONSOLE-CONSUMER-KEY-PROD"
+        password_secret_name: "OPSCONSOLE-CONSUMER-SECRET-PROD"
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        path_api_url: "https://api.corp.intranet/Inventory/v2/Transport/path"
+        param_name: "piid"
+        path_layout_report_url: "https://api.corp.intranet/Inventory/v2/Transport/pathLayoutReport"
+        pro_channels_url: "https://api.corp.intranet/Inventory/v3/Transport/path"
+    nonprod:
+      enabled: true
+      api:
+        user_secret_name: "OPSCONSOLE-CONSUMER-KEY-PROD"
+        password_secret_name: "OPSCONSOLE-CONSUMER-SECRET-PROD"
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        path_api_url: "https://api.corp.intranet/Inventory/v2/Transport/path"
+        param_name: "piid"
+        path_layout_report_url: "https://api.corp.intranet/Inventory/v2/Transport/pathLayoutReport"
+        pro_channels_url: "https://api.corp.intranet/Inventory/v3/Transport/path"
+    prod:
+      enabled: false
+      api:
+        host: "api.corp.intranet"
+        token_url: "https://api.corp.intranet/oauth/token?grant_type=client_credentials"
+        path_api_url: "https://api.corp.intranet/Inventory/v2/Transport/path"
+        param_name: "piid"
+        path_layout_report_url: "https://api.corp.intranet/Inventory/v2/Transport/pathLayoutReport"
+        pro_channels_url: "https://api.corp.intranet/Inventory/v3/Transport/path"
+
+
+# ---------------------------------------------------------------------------
+# GREEN MCP TOOL — multi-source router, disabled in all environments
+# ---------------------------------------------------------------------------
+green_mcp_tool:
+  environments:
+    development:
+      enabled: false
+    nonprod:
+      enabled: false
+    prod:
+      enabled: false
+
+# ---------------------------------------------------------------------------
+# VALIDATE BILLING START DATE — self-contained date validation, no external config
+# ---------------------------------------------------------------------------
+validate_billing_start_date:
+  environments:
+    development:
+      enabled: true
+    nonprod:
+      enabled: true
+    prod:
+      enabled: true
+
+# ---------------------------------------------------------------------------
+# VALIDATE COMMIT DATE — self-contained date validation, no external config
+# ---------------------------------------------------------------------------
+validate_commit_date:
+  environments:
+    development:
+      enabled: true
+    nonprod:
+      enabled: true
+    prod:
+      enabled: true

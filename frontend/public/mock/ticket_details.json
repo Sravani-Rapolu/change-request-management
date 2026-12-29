@@ -1,0 +1,195 @@
+{
+  "DC-2026-001": {
+    "id": "DC-2026-001",
+    "circuitId": "CKT-ATL-NYC-0451",
+    "circuitType": "DS3",
+    "customerName": "Acme Corp",
+    "customerAccountId": "ACME-10045",
+    "orderDate": "2026-03-15",
+    "requestedDisconnectDate": "2026-04-15",
+    "status": "pending_approval",
+    "priority": "high",
+    "queue": "approval",
+    "assignedTo": "u2",
+    "assignedTeam": "design",
+    "location": { "aEnd": "Atlanta, GA - 123 Peachtree St", "zEnd": "New York, NY - 456 Broadway" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Circuit record verified", "timestamp": "2026-03-16T10:30:00Z" },
+      { "system": "SWIFT", "status": "pass", "message": "Billing cleared - no outstanding balance", "timestamp": "2026-03-16T10:31:00Z" },
+      { "system": "PIPELINE", "status": "pass", "message": "No active maintenance windows", "timestamp": "2026-03-16T10:32:00Z" },
+      { "system": "EON", "status": "pass", "message": "No downstream dependencies", "timestamp": "2026-03-16T10:33:00Z" }
+    ],
+    "notes": [
+      { "id": "n1", "author": "Sarah Chen", "content": "Customer confirmed disconnect via email on 3/14", "timestamp": "2026-03-15T09:00:00Z", "type": "manual" },
+      { "id": "n2", "author": "AI Agent", "content": "All 4 system validations passed. Recommend approval.", "timestamp": "2026-03-16T10:35:00Z", "type": "ai" }
+    ],
+    "systemReferences": { "fusionId": "FUS-90123", "swiftId": "SWF-44567", "pipelineId": "PIP-78901", "eonId": "EON-23456" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-16T10:35:00Z"
+  },
+  "DC-2026-002": {
+    "id": "DC-2026-002",
+    "circuitId": "CKT-CHI-LAX-0892",
+    "circuitType": "Ethernet",
+    "customerName": "GlobalTech Inc",
+    "customerAccountId": "GT-20089",
+    "orderDate": "2026-03-14",
+    "requestedDisconnectDate": "2026-04-01",
+    "status": "exception",
+    "priority": "critical",
+    "queue": "exception",
+    "assignedTo": "u4",
+    "assignedTeam": "transport",
+    "location": { "aEnd": "Chicago, IL - 789 Michigan Ave", "zEnd": "Los Angeles, CA - 321 Sunset Blvd" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Circuit record verified", "timestamp": "2026-03-15T08:00:00Z" },
+      { "system": "SWIFT", "status": "fail", "message": "Outstanding balance of $4,250.00 detected", "timestamp": "2026-03-15T08:01:00Z", "details": "Invoice #INV-2026-0892 past due since 2/28" },
+      { "system": "PIPELINE", "status": "pass", "message": "No active maintenance windows", "timestamp": "2026-03-15T08:02:00Z" },
+      { "system": "EON", "status": "warning", "message": "2 downstream circuits may be affected", "timestamp": "2026-03-15T08:03:00Z", "details": "CKT-CHI-LAX-0893 and CKT-CHI-LAX-0894 share this path" }
+    ],
+    "notes": [
+      { "id": "n3", "author": "AI Agent", "content": "SWIFT validation failed: outstanding balance. EON warning: downstream dependencies. Manual review required.", "timestamp": "2026-03-15T08:05:00Z", "type": "ai" }
+    ],
+    "systemReferences": { "fusionId": "FUS-90456", "swiftId": "SWF-44890", "pipelineId": "PIP-79234", "eonId": "EON-23789" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-15T08:05:00Z"
+  },
+  "DC-2026-003": {
+    "id": "DC-2026-003",
+    "circuitId": "CKT-DAL-HOU-0234",
+    "circuitType": "MPLS",
+    "customerName": "Southern Energy Co",
+    "customerAccountId": "SE-30234",
+    "orderDate": "2026-03-10",
+    "requestedDisconnectDate": "2026-03-25",
+    "status": "completed",
+    "priority": "medium",
+    "queue": "completed",
+    "assignedTo": "u5",
+    "assignedTeam": "ip",
+    "location": { "aEnd": "Dallas, TX - 555 Commerce St", "zEnd": "Houston, TX - 777 Main St" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Circuit record verified and updated", "timestamp": "2026-03-11T14:00:00Z" },
+      { "system": "SWIFT", "status": "pass", "message": "Billing finalized", "timestamp": "2026-03-11T14:01:00Z" },
+      { "system": "PIPELINE", "status": "pass", "message": "Disconnect executed successfully", "timestamp": "2026-03-12T09:00:00Z" },
+      { "system": "EON", "status": "pass", "message": "All references cleared", "timestamp": "2026-03-12T09:01:00Z" }
+    ],
+    "notes": [
+      { "id": "n4", "author": "Lisa Wang", "content": "IP routing table updated. BGP sessions torn down.", "timestamp": "2026-03-12T08:30:00Z", "type": "manual" },
+      { "id": "n5", "author": "System", "content": "Disconnect completed and confirmed across all systems.", "timestamp": "2026-03-12T09:05:00Z", "type": "system" }
+    ],
+    "systemReferences": { "fusionId": "FUS-90789", "swiftId": "SWF-45123", "pipelineId": "PIP-79567", "eonId": "EON-24012" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-12T09:05:00Z",
+    "completedAt": "2026-03-12T09:05:00Z"
+  },
+  "DC-2026-005": {
+    "id": "DC-2026-005",
+    "circuitId": "CKT-BOS-PHL-0345",
+    "circuitType": "DS1",
+    "customerName": "Northeast Medical Group",
+    "customerAccountId": "NMG-50345",
+    "orderDate": "2026-03-12",
+    "requestedDisconnectDate": "2026-04-10",
+    "status": "pending_approval",
+    "priority": "high",
+    "queue": "approval",
+    "assignedTo": "u3",
+    "assignedTeam": "asr",
+    "location": { "aEnd": "Boston, MA - 300 Beacon St", "zEnd": "Philadelphia, PA - 400 Market St" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Circuit record verified", "timestamp": "2026-03-13T09:00:00Z" },
+      { "system": "SWIFT", "status": "pass", "message": "Account in good standing", "timestamp": "2026-03-13T09:01:00Z" },
+      { "system": "PIPELINE", "status": "pass", "message": "No conflicts found", "timestamp": "2026-03-13T09:02:00Z" },
+      { "system": "EON", "status": "pass", "message": "No dependencies", "timestamp": "2026-03-13T09:03:00Z" }
+    ],
+    "notes": [
+      { "id": "n7", "author": "AI Agent", "content": "All validations passed. Circuit is clear for disconnect.", "timestamp": "2026-03-13T09:05:00Z", "type": "ai" }
+    ],
+    "systemReferences": { "fusionId": "FUS-91345", "swiftId": "SWF-45456", "pipelineId": "PIP-79890", "eonId": "EON-24345" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-13T09:05:00Z"
+  },
+  "DC-2026-006": {
+    "id": "DC-2026-006",
+    "circuitId": "CKT-MIA-ORL-0678",
+    "circuitType": "OCn",
+    "customerName": "Sunshine Telecom",
+    "customerAccountId": "ST-60678",
+    "orderDate": "2026-03-11",
+    "requestedDisconnectDate": "2026-03-28",
+    "status": "exception",
+    "priority": "critical",
+    "queue": "exception",
+    "assignedTo": "u2",
+    "assignedTeam": "design",
+    "location": { "aEnd": "Miami, FL - 500 Brickell Ave", "zEnd": "Orlando, FL - 600 International Dr" },
+    "validations": [
+      { "system": "FUSION", "status": "fail", "message": "Circuit ID mismatch detected between FUSION and SWIFT", "timestamp": "2026-03-12T11:00:00Z", "details": "FUSION shows CKT-MIA-ORL-0678, SWIFT shows CKT-MIA-ORL-0679" },
+      { "system": "SWIFT", "status": "fail", "message": "Circuit ID does not match FUSION reference", "timestamp": "2026-03-12T11:01:00Z" },
+      { "system": "PIPELINE", "status": "pending", "message": "Validation blocked pending FUSION/SWIFT resolution", "timestamp": "2026-03-12T11:02:00Z" },
+      { "system": "EON", "status": "pending", "message": "Validation blocked pending FUSION/SWIFT resolution", "timestamp": "2026-03-12T11:03:00Z" }
+    ],
+    "notes": [
+      { "id": "n8", "author": "AI Agent", "content": "Critical: Circuit ID mismatch between FUSION and SWIFT. Data reconciliation required before proceeding.", "timestamp": "2026-03-12T11:05:00Z", "type": "ai" },
+      { "id": "n9", "author": "Marcus Johnson", "content": "Investigating mismatch. Appears to be a data entry error in SWIFT.", "timestamp": "2026-03-13T10:00:00Z", "type": "manual" }
+    ],
+    "systemReferences": { "fusionId": "FUS-91678", "swiftId": "SWF-45789" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-13T10:00:00Z"
+  },
+  "DC-2026-009": {
+    "id": "DC-2026-009",
+    "circuitId": "CKT-DET-CLE-0456",
+    "circuitType": "DS3",
+    "customerName": "Great Lakes Manufacturing",
+    "customerAccountId": "GLM-90456",
+    "orderDate": "2026-03-17",
+    "requestedDisconnectDate": "2026-04-05",
+    "status": "pending_approval",
+    "priority": "medium",
+    "queue": "approval",
+    "assignedTo": "u4",
+    "assignedTeam": "transport",
+    "location": { "aEnd": "Detroit, MI - 1100 Woodward Ave", "zEnd": "Cleveland, OH - 1200 Euclid Ave" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Circuit verified", "timestamp": "2026-03-18T08:00:00Z" },
+      { "system": "SWIFT", "status": "pass", "message": "Billing clear", "timestamp": "2026-03-18T08:01:00Z" },
+      { "system": "PIPELINE", "status": "warning", "message": "Maintenance window scheduled near disconnect date", "timestamp": "2026-03-18T08:02:00Z", "details": "Scheduled maintenance on 4/4 from 02:00-06:00 UTC" },
+      { "system": "EON", "status": "pass", "message": "No dependencies", "timestamp": "2026-03-18T08:03:00Z" }
+    ],
+    "notes": [
+      { "id": "n11", "author": "AI Agent", "content": "PIPELINE warning: maintenance window overlaps. Consider adjusting disconnect date or coordinating with NOC.", "timestamp": "2026-03-18T08:05:00Z", "type": "ai" }
+    ],
+    "systemReferences": { "fusionId": "FUS-92678", "swiftId": "SWF-46345", "pipelineId": "PIP-80456", "eonId": "EON-24901" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-18T08:05:00Z"
+  },
+  "DC-2026-011": {
+    "id": "DC-2026-011",
+    "circuitId": "CKT-MSP-MKE-0234",
+    "circuitType": "DS1",
+    "customerName": "Midwest Holdings LLC",
+    "customerAccountId": "MH-11234",
+    "orderDate": "2026-03-19",
+    "requestedDisconnectDate": "2026-04-18",
+    "status": "exception",
+    "priority": "high",
+    "queue": "exception",
+    "assignedTo": "u3",
+    "assignedTeam": "asr",
+    "location": { "aEnd": "Minneapolis, MN - 1500 Nicollet Mall", "zEnd": "Milwaukee, WI - 1600 Wisconsin Ave" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Circuit record found", "timestamp": "2026-03-20T07:00:00Z" },
+      { "system": "SWIFT", "status": "pass", "message": "Account verified", "timestamp": "2026-03-20T07:01:00Z" },
+      { "system": "PIPELINE", "status": "pass", "message": "No conflicts", "timestamp": "2026-03-20T07:02:00Z" },
+      { "system": "EON", "status": "fail", "message": "Active SLA contract found - disconnect not permitted until 6/30/2026", "timestamp": "2026-03-20T07:03:00Z", "details": "Contract #SLA-2024-5678 active through 6/30/2026" }
+    ],
+    "notes": [
+      { "id": "n13", "author": "AI Agent", "content": "EON validation failed: Active SLA contract prevents disconnect until 6/30/2026.", "timestamp": "2026-03-20T07:05:00Z", "type": "ai" }
+    ],
+    "systemReferences": { "fusionId": "FUS-93345", "swiftId": "SWF-46901", "pipelineId": "PIP-81012", "eonId": "EON-25456" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-20T07:05:00Z"
+  }
+}

@@ -1,0 +1,1 @@
+export { default } from "@disconnect/pages/settings/page";

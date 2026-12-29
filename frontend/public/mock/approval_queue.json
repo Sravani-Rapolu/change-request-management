@@ -1,0 +1,84 @@
+[
+  {
+    "id": "DC-2026-001",
+    "circuitId": "CKT-ATL-NYC-0451",
+    "circuitType": "DS3",
+    "customerName": "Acme Corp",
+    "customerAccountId": "ACME-10045",
+    "orderDate": "2026-03-15",
+    "requestedDisconnectDate": "2026-04-15",
+    "status": "pending_approval",
+    "priority": "high",
+    "queue": "approval",
+    "assignedTo": "u2",
+    "assignedTeam": "design",
+    "location": { "aEnd": "Atlanta, GA - 123 Peachtree St", "zEnd": "New York, NY - 456 Broadway" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Circuit record verified", "timestamp": "2026-03-16T10:30:00Z" },
+      { "system": "SWIFT", "status": "pass", "message": "Billing cleared - no outstanding balance", "timestamp": "2026-03-16T10:31:00Z" },
+      { "system": "PIPELINE", "status": "pass", "message": "No active maintenance windows", "timestamp": "2026-03-16T10:32:00Z" },
+      { "system": "EON", "status": "pass", "message": "No downstream dependencies", "timestamp": "2026-03-16T10:33:00Z" }
+    ],
+    "notes": [
+      { "id": "n1", "author": "Sarah Chen", "content": "Customer confirmed disconnect via email on 3/14", "timestamp": "2026-03-15T09:00:00Z", "type": "manual" },
+      { "id": "n2", "author": "AI Agent", "content": "All 4 system validations passed. Recommend approval.", "timestamp": "2026-03-16T10:35:00Z", "type": "ai" }
+    ],
+    "systemReferences": { "fusionId": "FUS-90123", "swiftId": "SWF-44567", "pipelineId": "PIP-78901", "eonId": "EON-23456" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-16T10:35:00Z"
+  },
+  {
+    "id": "DC-2026-005",
+    "circuitId": "CKT-BOS-PHL-0345",
+    "circuitType": "DS1",
+    "customerName": "Northeast Medical Group",
+    "customerAccountId": "NMG-50345",
+    "orderDate": "2026-03-12",
+    "requestedDisconnectDate": "2026-04-10",
+    "status": "pending_approval",
+    "priority": "high",
+    "queue": "approval",
+    "assignedTo": "u3",
+    "assignedTeam": "asr",
+    "location": { "aEnd": "Boston, MA - 300 Beacon St", "zEnd": "Philadelphia, PA - 400 Market St" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Circuit record verified", "timestamp": "2026-03-13T09:00:00Z" },
+      { "system": "SWIFT", "status": "pass", "message": "Account in good standing", "timestamp": "2026-03-13T09:01:00Z" },
+      { "system": "PIPELINE", "status": "pass", "message": "No conflicts found", "timestamp": "2026-03-13T09:02:00Z" },
+      { "system": "EON", "status": "pass", "message": "No dependencies", "timestamp": "2026-03-13T09:03:00Z" }
+    ],
+    "notes": [
+      { "id": "n7", "author": "AI Agent", "content": "All validations passed. Circuit is clear for disconnect.", "timestamp": "2026-03-13T09:05:00Z", "type": "ai" }
+    ],
+    "systemReferences": { "fusionId": "FUS-91345", "swiftId": "SWF-45456", "pipelineId": "PIP-79890", "eonId": "EON-24345" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-13T09:05:00Z"
+  },
+  {
+    "id": "DC-2026-009",
+    "circuitId": "CKT-DET-CLE-0456",
+    "circuitType": "DS3",
+    "customerName": "Great Lakes Manufacturing",
+    "customerAccountId": "GLM-90456",
+    "orderDate": "2026-03-17",
+    "requestedDisconnectDate": "2026-04-05",
+    "status": "pending_approval",
+    "priority": "medium",
+    "queue": "approval",
+    "assignedTo": "u4",
+    "assignedTeam": "transport",
+    "location": { "aEnd": "Detroit, MI - 1100 Woodward Ave", "zEnd": "Cleveland, OH - 1200 Euclid Ave" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Circuit verified", "timestamp": "2026-03-18T08:00:00Z" },
+      { "system": "SWIFT", "status": "pass", "message": "Billing clear", "timestamp": "2026-03-18T08:01:00Z" },
+      { "system": "PIPELINE", "status": "warning", "message": "Maintenance window scheduled near disconnect date", "timestamp": "2026-03-18T08:02:00Z", "details": "Scheduled maintenance on 4/4 from 02:00-06:00 UTC" },
+      { "system": "EON", "status": "pass", "message": "No dependencies", "timestamp": "2026-03-18T08:03:00Z" }
+    ],
+    "notes": [
+      { "id": "n11", "author": "AI Agent", "content": "PIPELINE warning: maintenance window overlaps. Consider adjusting disconnect date or coordinating with NOC.", "timestamp": "2026-03-18T08:05:00Z", "type": "ai" }
+    ],
+    "systemReferences": { "fusionId": "FUS-92678", "swiftId": "SWF-46345", "pipelineId": "PIP-80456", "eonId": "EON-24901" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-18T08:05:00Z"
+  }
+]

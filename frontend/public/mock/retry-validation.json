@@ -1,0 +1,24 @@
+{
+  "response_type": "retry_validation",
+  "success": true,
+  "ticket_id": "EXC-001",
+  "statuses": [
+    {
+      "label": "Validation Step 1",
+      "status": "success",
+      "message": "Step 1 completed successfully."
+    },
+    {
+      "label": "Validation Step 2",
+      "status": "success",
+      "message": "Step 2 completed successfully."
+    },
+    {
+      "label": "Validation Step 3",
+      "status": "success",
+      "message": "Step 3 completed successfully."
+    }
+  ],
+  "message": "Retry validation completed successfully.",
+  "timestamp": "2026-03-05T12:00:00Z"
+}

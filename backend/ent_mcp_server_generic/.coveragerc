@@ -1,0 +1,5 @@
+[run]
+source = src
+omit =
+    src/tools/cns_send_message.py
+    src/tools/green_mcp_tool.py

@@ -1,0 +1,37 @@
+name: CodeQL Post Workflow Run Handler
+
+# Template: CenturyLink/gasl-workflow-templates — .github/templates/codeql/.github/workflows/code-scanning-post-workflow-run.yml
+# CodeQL runs inside CI/CD Pipeline; trigger must match cicd.yml top-level `name:`.
+
+on:
+  workflow_run:
+    workflows:
+      - CI/CD Pipeline
+    types:
+      - completed
+
+permissions:
+  issues: write
+  pull-requests: write
+  contents: write
+  actions: write
+  checks: write
+  deployments: write
+  security-events: write
+  id-token: write
+
+run-name: CodeQL Handler - ${{ github.event.workflow_run.id }} ${{ github.event.workflow_run.head_branch }}
+
+jobs:
+  scanning_alerts:
+    runs-on:
+      group: CCOE-ONPREM-AZURE
+    steps:
+      - name: Handle CodeQL Scanning Alerts
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/codeql-handler@9b2fb281a20950deabf3b174ff86059d9c88f05a #v5.2.1
+        with:
+          run_id: ${{ github.event.workflow_run.id }}
+          head_sha: ${{ github.event.workflow_run.head_sha }}
+          head_branch: ${{ github.event.workflow_run.head_branch }}
+          repository: ${{ github.repository }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}

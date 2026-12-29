@@ -1,0 +1,87 @@
+[
+  {
+    "id": "DC-2026-003",
+    "circuitId": "CKT-DAL-HOU-0234",
+    "circuitType": "MPLS",
+    "customerName": "Southern Energy Co",
+    "customerAccountId": "SE-30234",
+    "orderDate": "2026-03-10",
+    "requestedDisconnectDate": "2026-03-25",
+    "status": "completed",
+    "priority": "medium",
+    "queue": "completed",
+    "assignedTo": "u5",
+    "assignedTeam": "ip",
+    "location": { "aEnd": "Dallas, TX - 555 Commerce St", "zEnd": "Houston, TX - 777 Main St" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Circuit record verified and updated", "timestamp": "2026-03-11T14:00:00Z" },
+      { "system": "SWIFT", "status": "pass", "message": "Billing finalized", "timestamp": "2026-03-11T14:01:00Z" },
+      { "system": "PIPELINE", "status": "pass", "message": "Disconnect executed successfully", "timestamp": "2026-03-12T09:00:00Z" },
+      { "system": "EON", "status": "pass", "message": "All references cleared", "timestamp": "2026-03-12T09:01:00Z" }
+    ],
+    "notes": [
+      { "id": "n4", "author": "Lisa Wang", "content": "IP routing table updated. BGP sessions torn down.", "timestamp": "2026-03-12T08:30:00Z", "type": "manual" },
+      { "id": "n5", "author": "System", "content": "Disconnect completed and confirmed across all systems.", "timestamp": "2026-03-12T09:05:00Z", "type": "system" }
+    ],
+    "systemReferences": { "fusionId": "FUS-90789", "swiftId": "SWF-45123", "pipelineId": "PIP-79567", "eonId": "EON-24012" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-12T09:05:00Z",
+    "completedAt": "2026-03-12T09:05:00Z"
+  },
+  {
+    "id": "DC-2026-007",
+    "circuitId": "CKT-DEN-SLC-0901",
+    "circuitType": "IP_VPN",
+    "customerName": "Mountain West Financial",
+    "customerAccountId": "MWF-70901",
+    "orderDate": "2026-03-08",
+    "requestedDisconnectDate": "2026-03-22",
+    "status": "completed",
+    "priority": "medium",
+    "queue": "completed",
+    "assignedTo": "u5",
+    "assignedTeam": "ip",
+    "location": { "aEnd": "Denver, CO - 700 17th St", "zEnd": "Salt Lake City, UT - 800 State St" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Record verified", "timestamp": "2026-03-09T10:00:00Z" },
+      { "system": "SWIFT", "status": "pass", "message": "Final billing processed", "timestamp": "2026-03-09T10:01:00Z" },
+      { "system": "PIPELINE", "status": "pass", "message": "Disconnect order executed", "timestamp": "2026-03-10T14:00:00Z" },
+      { "system": "EON", "status": "pass", "message": "All cleared", "timestamp": "2026-03-10T14:01:00Z" }
+    ],
+    "notes": [
+      { "id": "n10", "author": "System", "content": "VPN tunnel torn down. Routes removed from all PE routers.", "timestamp": "2026-03-10T14:05:00Z", "type": "system" }
+    ],
+    "systemReferences": { "fusionId": "FUS-92012", "swiftId": "SWF-46012", "pipelineId": "PIP-80123", "eonId": "EON-24678" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-10T14:05:00Z",
+    "completedAt": "2026-03-10T14:05:00Z"
+  },
+  {
+    "id": "DC-2026-010",
+    "circuitId": "CKT-SFO-SJC-0789",
+    "circuitType": "MPLS",
+    "customerName": "Bay Area Tech Solutions",
+    "customerAccountId": "BATS-10789",
+    "orderDate": "2026-03-05",
+    "requestedDisconnectDate": "2026-03-20",
+    "status": "completed",
+    "priority": "high",
+    "queue": "completed",
+    "assignedTo": "u5",
+    "assignedTeam": "ip",
+    "location": { "aEnd": "San Francisco, CA - 1300 Market St", "zEnd": "San Jose, CA - 1400 First St" },
+    "validations": [
+      { "system": "FUSION", "status": "pass", "message": "Record closed", "timestamp": "2026-03-06T09:00:00Z" },
+      { "system": "SWIFT", "status": "pass", "message": "Final billing complete", "timestamp": "2026-03-06T09:01:00Z" },
+      { "system": "PIPELINE", "status": "pass", "message": "Disconnect executed", "timestamp": "2026-03-07T16:00:00Z" },
+      { "system": "EON", "status": "pass", "message": "All references cleared", "timestamp": "2026-03-07T16:01:00Z" }
+    ],
+    "notes": [
+      { "id": "n12", "author": "System", "content": "MPLS VRF removed. CE router deprovisioned.", "timestamp": "2026-03-07T16:05:00Z", "type": "system" }
+    ],
+    "systemReferences": { "fusionId": "FUS-93012", "swiftId": "SWF-46678", "pipelineId": "PIP-80789", "eonId": "EON-25123" },
+    "createdBy": "u1",
+    "updatedAt": "2026-03-07T16:05:00Z",
+    "completedAt": "2026-03-07T16:05:00Z"
+  }
+]

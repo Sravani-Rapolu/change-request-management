@@ -1,0 +1,495 @@
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   ValidationWorkflowWidget Styles
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+/* ── Shared card container ── */
+.vww-card {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #E5E7EB;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  animation: vww-scaleIn 0.3s ease;
+  max-width: 400px;
+}
+
+.vww-card--progress {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  max-width: 420px;
+}
+
+.vww-card--result {
+  padding: 16px;
+  max-width: 36rem;
+  animation: vww-scaleIn 0.4s ease;
+}
+
+/* ── CheckStatus Progress ── */
+.vww-cs-header {
+  background: linear-gradient(135deg, #0C9ED9, #0a7fb3);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vww-cs-header-text {
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.vww-cs-shimmer {
+  height: 3px;
+  background: linear-gradient(90deg, #0C9ED9 25%, #bae6fd 50%, #0C9ED9 75%);
+  background-size: 200% 100%;
+  animation: vww-shimmer 1.5s ease-in-out infinite;
+}
+
+.vww-cs-footer {
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #F9FAFB;
+}
+
+.vww-cs-footer-icon {
+  font-size: 14px;
+}
+
+.vww-cs-footer-text {
+  font-size: 12px;
+  color: #6B7280;
+}
+
+/* ── CheckStatus Result Card ── */
+.vww-csr-header {
+  background: linear-gradient(135deg, #0C9ED9, #0a7fb3);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vww-csr-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vww-csr-header-icon {
+  font-size: 16px;
+}
+
+.vww-csr-header-title {
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.vww-csr-status-badge {
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  text-transform: uppercase;
+}
+
+.vww-csr-body {
+  padding: 10px 16px;
+  background: #fff;
+}
+
+.vww-csr-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 16px;
+  font-size: 12px;
+}
+
+.vww-csr-label {
+  color: #9CA3AF;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.vww-csr-value {
+  color: #1F2937;
+  font-weight: 500;
+  margin-top: 1px;
+}
+
+/* ── DotLoader ── */
+.vww-dot-loader {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 4px;
+}
+
+.vww-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #0C9ED9;
+  display: inline-block;
+  animation: vww-dotBounce 1.4s infinite ease-in-out both;
+}
+
+/* ── Validation Progress ── */
+.vww-vp-header {
+  background: linear-gradient(135deg, #1E3A5F 0%, #0C9ED9 100%);
+  padding: 14px 18px;
+}
+
+.vww-vp-header-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.vww-vp-header-title {
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.vww-vp-header-subtitle {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.vww-vp-progress-bar {
+  height: 4px;
+  background: #E5E7EB;
+  position: relative;
+  overflow: hidden;
+}
+
+.vww-vp-progress-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, #10B981, #0C9ED9);
+  border-radius: 0 2px 2px 0;
+  transition: width 0.5s ease;
+}
+
+.vww-vp-progress-stripe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(255, 255, 255, 0.1) 6px, rgba(255, 255, 255, 0.1) 12px);
+  background-size: 1rem 1rem;
+  animation: vww-progressStripe 0.5s linear infinite;
+}
+
+.vww-vp-steps {
+  padding: 8px 0;
+  background: #fff;
+}
+
+.vww-vp-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 18px;
+  border-left: 3px solid transparent;
+  transition: all 0.3s ease;
+}
+
+.vww-vp-step--active {
+  background: #EFF6FF;
+}
+
+.vww-vp-step--visited {
+  background: #F0F9FF;
+}
+
+.vww-vp-step-indicator {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+}
+
+.vww-vp-step-indicator--pending {
+  background: #F3F4F6;
+  border: 2px solid #E5E7EB;
+}
+
+.vww-vp-step-indicator--visited {
+  background: #EFF6FF;
+  border: 2px solid #BFDBFE;
+}
+
+.vww-vp-step-num {
+  font-size: 13px;
+  color: #9CA3AF;
+}
+
+.vww-vp-step-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.vww-vp-step-name {
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vww-vp-step-name--pending {
+  color: #9CA3AF;
+}
+
+.vww-vp-step-name--active {
+  color: #1F2937;
+  font-weight: 600;
+}
+
+.vww-vp-step-name--visited {
+  color: #1F2937;
+  font-weight: 400;
+}
+
+.vww-vp-step-icon {
+  font-size: 14px;
+}
+
+.vww-vp-validating {
+  font-size: 11px;
+  color: #6B7280;
+  margin-top: 1px;
+  display: flex;
+  align-items: center;
+}
+
+.vww-vp-status {
+  flex-shrink: 0;
+}
+
+.vww-vp-running {
+  font-size: 11px;
+  color: #1E40AF;
+  font-weight: 500;
+  animation: vww-pulse 1.5s ease-in-out infinite;
+}
+
+.vww-vp-footer {
+  padding: 8px 18px;
+  background: #F9FAFB;
+  border-top: 1px solid #F3F4F6;
+  font-size: 11px;
+  color: #6B7280;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Status Badge ── */
+.vww-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vww-status-badge-icon {
+  font-size: 12px;
+}
+
+/* ── Validation Result Card ── */
+.vww-vr-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.vww-vr-header-left {
+  display: flex;
+  align-items: center;
+}
+
+.vww-vr-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.vww-vr-icon-section {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.vww-vr-icon-circle {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+}
+
+.vww-vr-icon {
+  font-size: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.vww-vr-summary-text {
+  margin: 0;
+}
+
+.vww-vr-ticket-id {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+/* ── Summary Stats ── */
+.vww-vr-stats {
+  display: flex;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #E5E7EB;
+}
+
+.vww-vr-stat {
+  flex: 1;
+  padding: 8px 12px;
+  text-align: center;
+  background: #F9FAFB;
+}
+
+.vww-vr-stat--bordered {
+  border-right: 1px solid #E5E7EB;
+}
+
+.vww-vr-stat-value {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.vww-vr-stat-value--passed {
+  color: #048A15;
+}
+
+.vww-vr-stat-value--failed {
+  color: #e5533d;
+}
+
+.vww-vr-stat-label {
+  font-size: 10px;
+  color: #6B7280;
+  text-transform: uppercase;
+}
+
+/* ── System Validation Results ── */
+.vww-vr-results {
+  margin-bottom: 16px;
+}
+
+.vww-vr-node-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.vww-vr-node-icon {
+  display: inline-block;
+}
+
+.vww-vr-node-detail {
+  font-size: 13px;
+}
+
+/* ── Errors ── */
+.vww-vr-errors {
+  margin-bottom: 16px;
+}
+
+.vww-vr-errors-icon {
+  color: #e5533d;
+}
+
+.vww-vr-errors-list {
+  font-size: 13px;
+  color: #78350F;
+}
+
+.vww-vr-errors-list li {
+  margin-bottom: 4px;
+}
+
+/* ── Ticket Details ── */
+.vww-vr-details {
+  margin-bottom: 16px;
+}
+
+.vww-vr-details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+
+.vww-vr-details-key {
+  color: #9CA3AF;
+}
+
+.vww-vr-details-val {
+  color: #374151;
+  font-weight: 500;
+}
+
+/* ── Footer ── */
+.vww-vr-footer {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vww-vr-footer--passed {
+  background: #e6f9e8;
+  color: #065F46;
+}
+
+.vww-vr-footer--failed {
+  background: #fdecea;
+  color: #991B1B;
+}
+
+.vww-vr-footer-status {
+  font-weight: 400;
+  opacity: 0.7;
+  font-size: 10px;
+}

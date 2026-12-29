@@ -1,0 +1,16 @@
+__pycache__/
+.env
+.pytest_cache/
+.venv/
+.venv311/
+venv/
+*.pyc
+htmlcov/
+.coverage
+coverage.xml
+app_fallback.log
+# Raw ticketing exports: may contain PII (names/emails) and can exceed GitHub's
+# 100MB file-size limit. Keep these local only; never commit.
+incidentmanagement/data/*.csv
+incidentmanagement/data/*.xls
+incidentmanagement/data/*.xlsx

@@ -1,0 +1,626 @@
+name: "CI/CD Pipeline"
+
+on:
+  push:
+    branches:
+      - main
+      - nonprod
+      - development
+  pull_request:
+    branches:
+      - main
+      - nonprod
+      - development
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to deploy to (development, nonprod, prod)"
+        required: true
+        type: choice
+        options:
+          - development
+          - nonprod
+          - prod
+
+run-name: >
+  ${{ github.event_name == 'pull_request' && format('PR #{0} to {1} (from {2})', github.event.number, github.base_ref, github.head_ref) ||
+     github.event_name == 'push' && format('Push to {0}', github.ref_name) ||
+     format('Manual Dispatch to {0}', github.event.inputs.environment) }}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  issues: write
+  pull-requests: write
+  contents: write
+  actions: write
+  checks: write
+  deployments: write
+  security-events: write
+  id-token: write
+  statuses: write
+  packages: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PYTHON_VERSION: "3.11.9"
+  PROJECT_NAME: ent-mcp-hub-tool
+  SUPER_LINTER_ENABLED: "true"
+  WORKING_DIRECTORY: "./ent_mcp_server_generic"
+  # Make every pip call resilient to intermittent Nexus connection drops.
+  PIP_RETRIES: "10"
+  PIP_TIMEOUT: "60"
+  SETUP_COMMANDS: >-
+    python --version && pip --version &&
+    python -m pip install --upgrade --retries 10 --timeout 60 pip &&
+    pip install --retries 10 --timeout 60 -r requirements.txt
+
+jobs:
+  setup:
+    name: "Workflow Setup Init"
+    runs-on:
+      group: CCOE-ONPREM-AZURE
+    outputs:
+      project_mal: ${{ steps.setup.outputs.project_mal }}
+      environment: ${{ steps.setup.outputs.environment }}
+      branch_name: ${{ steps.setup.outputs.branch_name }}
+      oidc_token_artifact_full: ${{ steps.setup.outputs.oidc_token_artifact_full }}
+      approval-environment: ${{ steps.setup.outputs.approval-environment }}
+      should_skip_deployment: ${{ steps.setup.outputs.should_skip_deployment }}
+      encrypted_devops_secrets: ${{ steps.get-secret.outputs.encrypted-secrets-json }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+        with:
+          path: ${{ github.event.repository.name }}
+
+      - name: Generate GitHub App Token for GASL UMI
+        id: generate-token
+        uses: actions/create-github-app-token@f8d387b68d61c58ab83c6c016672934102569859 #v3.0.0
+        with:
+          app-id: ${{ secrets.GASL_UMI_ID }}
+          private-key: ${{ secrets.GASL_UMI_PK }}
+          owner: ${{ github.repository_owner }}
+          repositories: gasl-umi
+
+      - name: Invoke get-devops-secret action
+        id: get-secret
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/get-devops-secret@d4ac57c12224b475e5a7e131a182d6759f24ade4 #v3.6.0
+        with:
+          github-token: ${{ steps.generate-token.outputs.token }}
+          secret-names: "gasl-docker-login-password,gasl-docker-login-user,gasl-reader-app-id,gasl-reader-app-key"
+          decode-base64: "true"
+          gasl-umi-ref: "main"
+          gpg-encrypt-output: "true"
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+          max-retries: "12"
+          retry-delay: "2000"
+          verbose: ${{ vars.DEBUG || 'false' }}
+
+      - name: Workflow Setup
+        id: setup
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/workflow-setup@9b2fb281a20950deabf3b174ff86059d9c88f05a #v4.7.1
+        with:
+          event-name: ${{ github.event_name }}
+          ref: ${{ github.ref }}
+          pr-source-branch: ${{ github.head_ref }}
+          pr-target-branch: ${{ github.base_ref }}
+          repo-default-branch: ${{ github.event.repository.default_branch }}
+          event-inputs-environment: ${{ github.event.inputs.environment }}
+          repository-owner: ${{ github.repository_owner }}
+          repository-name: ${{ github.event.repository.name }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          default-pr-environment: >-
+            ${{ github.base_ref == 'development' && 'development' ||
+            (vars.DEFAULT_PR_ENVIRONMENT || 'nonprod') }}
+          default-push-environment: >-
+            ${{ github.ref == 'refs/heads/development' && 'development' ||
+            (vars.DEFAULT_PUSH_ENVIRONMENT || 'nonprod') }}
+          skip-test-on-main-merge: ${{ vars.SKIP_TEST_ON_MAIN_MERGE || 'false' }}
+          custom-test-branch-patterns: ${{ vars.CUSTOM_TEST_BRANCH_PATTERNS || 'test' }}
+          branch-name: ${{ vars.BRANCH_NAME }}
+          app-id: ${{ env.SECRET_GASL_READER_APP_ID }}
+          private-key: ${{ env.SECRET_GASL_READER_APP_KEY }}
+          unique-id: ${{ github.run_id }}
+          prod-branch-name: ${{ vars.PROD_BRANCH_NAME || 'main' }}
+          oidc_token_artifact: "oidc-token"
+          debug: ${{ vars.DEBUG || 'false' }}
+
+  authorize-prod-only:
+    name: "Authorize Production Deployments"
+    if: always() && needs.setup.result == 'success'
+    runs-on:
+      group: CCOE-ONPREM-AZURE
+    needs: setup
+    environment: ${{ needs.setup.outputs.approval-environment }}
+    outputs:
+      approver: ${{ steps.authorize-prod.outputs.approver }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+
+      - name: Check Production Deployment Authorization
+        id: authorize-prod
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/authorize-prod@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.3.0
+        with:
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          approvalEnvironment: ${{ needs.setup.outputs.approval-environment }}
+          environment: ${{ needs.setup.outputs.environment }}
+          repositoryOwner: ${{ github.repository_owner }}
+          repositoryName: ${{ github.event.repository.name }}
+
+  python-cache:
+    name: "Python Cache"
+    needs: [setup]
+    runs-on:
+      group: CCOE-ONPREM-AZURE
+    environment: ${{ needs.setup.outputs.environment }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+
+      - name: Decrypt Job Output Secrets
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/decrypt-secrets@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.6.0
+        id: decrypt-all-secrets
+        with:
+          encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+      - name: Cache Python Dependencies
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 #v5.0.4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ env.PYTHON_VERSION }}-${{ hashFiles('ent_mcp_server_generic/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-${{ env.PYTHON_VERSION }}-
+            ${{ runner.os }}-pip-
+
+      - name: Pre-warm Python Dependencies Cache
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/python-wrapper@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.4.0
+        with:
+          args: "cd ${{ env.WORKING_DIRECTORY }} && ${{ env.SETUP_COMMANDS }}"
+          nexus-user: ${{ env.GASL_DOCKER_LOGIN_USER }}
+          nexus-password: ${{ env.GASL_DOCKER_LOGIN_PASSWORD }}
+          python-version: ${{ env.PYTHON_VERSION }}
+
+  linting:
+    name: "Code Quality and Linting"
+    needs: [setup, python-cache]
+    runs-on:
+      group: CCOE-ONPREM-AZURE
+    environment: ${{ needs.setup.outputs.environment }}
+    outputs:
+      super_linter_outcome: ${{ steps.super-linter.outcome }}
+      basic_linter_outcome: ${{ steps.basic-linting.outcome }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Decrypt Job Output Secrets
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/decrypt-secrets@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.6.0
+        id: decrypt-all-secrets
+        with:
+          encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+      - name: Cache Python Dependencies
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 #v5.0.4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ env.PYTHON_VERSION }}-${{ hashFiles('ent_mcp_server_generic/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-${{ env.PYTHON_VERSION }}-
+            ${{ runner.os }}-pip-
+
+      - name: Setup Python and Install Dependencies
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/python-wrapper@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.4.0
+        with:
+          args: >-
+            cd ${{ env.WORKING_DIRECTORY }} && ${{ env.SETUP_COMMANDS }} &&
+            pip install black isort flake8
+          nexus-user: ${{ env.GASL_DOCKER_LOGIN_USER }}
+          nexus-password: ${{ env.GASL_DOCKER_LOGIN_PASSWORD }}
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Super-Linter (Full)
+        id: super-linter
+        if: env.SUPER_LINTER_ENABLED == 'true'
+        uses: super-linter/super-linter/slim@61abc07d755095a68f4987d1c2c3d1d64408f1f9 #v8.5.0
+        continue-on-error: true
+        env:
+          DEFAULT_BRANCH: origin/${{ github.event.repository.default_branch }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VALIDATE_PYTHON_PYLINT: true
+          SAVE_SUPER_LINTER_OUTPUT: true
+          SAVE_SUPER_LINTER_SUMMARY: true
+          IGNORE_GITIGNORED_FILES: true
+          ENABLE_GITHUB_ACTIONS_STEP_SUMMARY: true
+
+      # GASL has no separate black/isort/flake8 composite; python-wrapper is the standard hook.
+      - name: Basic Python Linting (python-wrapper)
+        id: basic-linting
+        if: env.SUPER_LINTER_ENABLED != 'true'
+        continue-on-error: true
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/python-wrapper@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.4.0
+        with:
+          args: >-
+            set -euo pipefail &&
+            python -m black --check --diff ent_mcp_server_generic tests &&
+            python -m isort --check-only --diff ent_mcp_server_generic tests &&
+            python -m flake8 ent_mcp_server_generic ent_mcp_server_generic/src tests
+          nexus-user: ${{ env.GASL_DOCKER_LOGIN_USER }}
+          nexus-password: ${{ env.GASL_DOCKER_LOGIN_PASSWORD }}
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: SuperLinter Error Summary
+        if: always() && env.SUPER_LINTER_ENABLED == 'true' && steps.super-linter.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "## SuperLinter issues" >> "$GITHUB_STEP_SUMMARY"
+          jobs=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs")
+          job_id=$(echo "$jobs" | jq -r '.jobs[] | select(.runner_name=="${{ runner.name }}") | .id')
+          if [ "$job_id" != "null" ] && [ -n "$job_id" ]; then
+            echo "[Lint job run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/job/${job_id})" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build-and-validate:
+    name: "Validate Application (tests; image built in deploy)"
+    needs: [setup, python-cache, linting]
+    runs-on:
+      group: CCOE-ONPREM-AZURE
+    environment: ${{ needs.setup.outputs.environment }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+
+      - name: Decrypt Job Output Secrets
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/decrypt-secrets@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.6.0
+        id: decrypt-all-secrets
+        with:
+          encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+      - name: Cache Python Dependencies
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 #v5.0.4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ env.PYTHON_VERSION }}-${{ hashFiles('ent_mcp_server_generic/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-${{ env.PYTHON_VERSION }}-
+            ${{ runner.os }}-pip-
+
+      - name: Setup Python and Install Dependencies
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/python-wrapper@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.4.0
+        with:
+          args: "cd ${{ env.WORKING_DIRECTORY }} && ${{ env.SETUP_COMMANDS }}"
+          nexus-user: ${{ env.GASL_DOCKER_LOGIN_USER }}
+          nexus-password: ${{ env.GASL_DOCKER_LOGIN_PASSWORD }}
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Validate build (compile + optional tests)
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/python-wrapper@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.4.0
+        with:
+          args: >-
+            set -euo pipefail &&
+            echo "Byte-compiling Python sources..." &&
+            python -m compileall -q "ent_mcp_server_generic/src" &&
+            if [ -d tests ]; then
+              pip install pytest -q &&
+              pytest tests/ -q --tb=no ||
+              echo "::warning::pytest reported failures or no tests collected — review locally."
+            fi
+          nexus-user: ${{ env.GASL_DOCKER_LOGIN_USER }}
+          nexus-password: ${{ env.GASL_DOCKER_LOGIN_PASSWORD }}
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Copy environment-specific config into app tree
+        run: |
+          ENVIRONMENT="${{ needs.setup.outputs.environment }}"
+          if [ -f "cicd/config/${ENVIRONMENT}/config" ]; then
+            mkdir -p "${{ env.WORKING_DIRECTORY }}/.azure"
+            cp -f "cicd/config/${ENVIRONMENT}/config" "${{ env.WORKING_DIRECTORY }}/.azure/config"
+            echo "Included cicd/config/${ENVIRONMENT}/config in deployment tree."
+          else
+            echo "No cicd/config/${ENVIRONMENT}/config found — continuing without .azure/config overlay."
+          fi
+
+  unit-tests:
+    name: "Unit Tests (mocked, gating)"
+    needs: [setup, python-cache]
+    runs-on:
+      group: CCOE-ONPREM-AZURE
+    environment: ${{ needs.setup.outputs.environment }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+
+      - name: Decrypt Job Output Secrets
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/decrypt-secrets@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.6.0
+        id: decrypt-all-secrets
+        with:
+          encrypted-secrets-json: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+          gpg-passphrase: ${{ secrets.GASL_UMI_ID }}
+
+      - name: Cache Python Dependencies
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 #v5.0.4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ env.PYTHON_VERSION }}-${{ hashFiles('ent_mcp_server_generic/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-${{ env.PYTHON_VERSION }}-
+            ${{ runner.os }}-pip-
+
+      # Runs only the mocked unit lane (-m unit): no secrets, no network, fully
+      # deterministic. Failures are NOT swallowed, so any failing test fails this
+      # job and blocks the downstream deploy. --cov-fail-under=80 also fails the
+      # job if total coverage drops below 80%. An HTML report is written to
+      # htmlcov/ and uploaded as an artifact below.
+      - name: Run Unit Tests (fail pipeline on any failure)
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/python-wrapper@01451a3e786f327f06e267d1bd9123dd851a5263 #v1.4.0
+        with:
+          args: >-
+            set -euo pipefail &&
+            cd ${{ env.WORKING_DIRECTORY }} &&
+            python -m pip install --upgrade --retries 10 --timeout 60 pip &&
+            pip install --retries 10 --timeout 60 -r requirements-test.txt &&
+            pytest -m unit --cov=src --cov-report=term-missing --cov-report=html:htmlcov --cov-fail-under=80 -q
+          nexus-user: ${{ env.GASL_DOCKER_LOGIN_USER }}
+          nexus-password: ${{ env.GASL_DOCKER_LOGIN_PASSWORD }}
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # Upload even on failure so a coverage-gate breach can be inspected line by line.
+      - name: Upload HTML coverage report
+        if: always()
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 #v4.6.2
+        with:
+          name: coverage-html
+          path: ${{ env.WORKING_DIRECTORY }}/htmlcov
+          if-no-files-found: ignore
+          retention-days: 14
+
+  deploy:
+    name: "Deploy to Azure Container Apps"
+    needs: [setup, build-and-validate, unit-tests, authorize-prod-only]
+    if: needs.setup.outputs.should_skip_deployment != 'true'
+    runs-on:
+      group: CCOE-ONPREM-AZURE
+    environment: ${{ needs.setup.outputs.environment }}
+    env:
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      # Full image reference for build-push and Container Apps deploy (same pattern as ACA sample workflows).
+      IMAGE_TO_DEPLOY: ${{ vars.ACR_LOGIN_SERVER }}/${{ vars.ACR_REPOSITORY || 'ent-mcp-hub-tool' }}:${{ github.sha }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd #v6.0.2
+
+      - name: Hydrate and verify embedding model weights
+        run: |
+          set -euo pipefail
+          MODEL_FILE="changemanagement/models/all-MiniLM-L6-v2/model.safetensors"
+          git lfs install --local
+          git lfs pull --include="${MODEL_FILE}" --exclude=""
+          test -f "${MODEL_FILE}"
+          if head -n 1 "${MODEL_FILE}" | grep -q "git-lfs.github.com/spec"; then
+            echo "::error::${MODEL_FILE} is still a Git LFS pointer."
+            exit 1
+          fi
+          test "$(stat -c%s "${MODEL_FILE}")" -gt 1000000
+
+      - name: Hydrate and verify incident-management workflow models
+        run: |
+          set -euo pipefail
+          git lfs install --local
+          git lfs pull --include="models/*.joblib" --exclude=""
+          for MODEL_FILE in models/workflow_model.joblib models/workflow_model_ipcenter.joblib; do
+            test -f "${MODEL_FILE}"
+            if head -n 1 "${MODEL_FILE}" | grep -q "git-lfs.github.com/spec"; then
+              echo "::error::${MODEL_FILE} is still a Git LFS pointer."
+              exit 1
+            fi
+            test "$(stat -c%s "${MODEL_FILE}")" -gt 1000000
+          done
+
+      - name: Overlay environment config for container image
+        run: |
+          ENVIRONMENT="${{ needs.setup.outputs.environment }}"
+          if [ -f "cicd/config/${ENVIRONMENT}/config" ]; then
+            mkdir -p "${{ env.WORKING_DIRECTORY }}/.azure"
+            cp -f "cicd/config/${ENVIRONMENT}/config" "${{ env.WORKING_DIRECTORY }}/.azure/config"
+            echo "Included cicd/config/${ENVIRONMENT}/config in image build context."
+          else
+            echo "No cicd/config/${ENVIRONMENT}/config — image builds without .azure/config overlay."
+          fi
+          LOGIN_SERVER="${{ vars.ACR_LOGIN_SERVER }}"
+          SHORT_NAME="${{ vars.ACR_NAME }}"
+          if [ -z "${SHORT_NAME}" ]; then
+            SHORT_NAME="${LOGIN_SERVER%%.azurecr.io}"
+          fi
+          echo "ACR_NAME=${SHORT_NAME}" >> "${GITHUB_ENV}"
+
+     
+      # Enterprise policy blocks azure/container-apps-deploy (used inside GASL azure-container-apps).
+      # Use Azure/container-apps-deploy-action — minimal pre-published image:
+      # https://github.com/Azure/container-apps-deploy-action#minimal---use-previously-published-image-for-container-app
+      - name: Log in to Azure
+        uses: azure/login@532459ea530d8321f2fb9bb10d1e0bcf23869a43 # v3.0.0 (Azure/login@*)
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          enable-AzPSSession: true
+          allow-no-subscriptions: false
+
+      - name: Build and push image
+        id: container-image
+        env:
+          ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
+          ACR_REPOSITORY: ${{ vars.ACR_REPOSITORY || 'ent-mcp-hub-tool' }}
+        run: |
+          set -euo pipefail
+          # azure/login does not configure Docker for ACR — token auth for push:
+          az acr login --name "${ACR_NAME}"
+          IMAGE="${ACR_LOGIN_SERVER}/${ACR_REPOSITORY}:${GITHUB_SHA}"
+          docker build -t "${IMAGE}" -f Dockerfile .
+          docker push "${IMAGE}"
+          echo "image=${IMAGE}" >> "${GITHUB_OUTPUT}"
+          echo "Pushed ${IMAGE}"
+
+      - name: Deploy to Azure Container Apps
+        id: deploy-container-app
+        uses: azure/container-apps-deploy-action@8dff69dac3367c32ceb2690d8f13adbeab462703 # v2
+        with:
+          imageToDeploy: ${{ env.IMAGE_TO_DEPLOY }}
+          containerAppName: ${{ vars.AZURE_CONTAINER_APP_NAME }}
+          resourceGroup: ${{ vars.AZURE_RESOURCE_GROUP }}
+          containerAppEnvironment: ${{ vars.AZURE_CONTAINER_APP_ENVIRONMENT }}
+          acrName: ${{ env.ACR_NAME }}
+          targetPort: "8000"
+          disableTelemetry: "true"
+          environmentVariables: >-
+            APP_ENV=${{ needs.setup.outputs.environment }}
+            DATABRICKS_ENDPOINT_URL=${{ vars.INCIDENT_DATABRICKS_ENDPOINT_URL || 'https://adb-1462901406681772.12.azuredatabricks.net/serving-endpoints/databricks-claude-sonnet-4-5/invocations' }}
+            DATABRICKS_TOKEN_SECRET_NAME=kv-incident-databricks-token
+            LLM_MODEL=${{ vars.INCIDENT_LLM_MODEL || 'databricks-claude-sonnet-4-5' }}
+            LLM_TIMEOUT_SEC=${{ vars.INCIDENT_LLM_TIMEOUT_SEC || '180' }}
+
+      # Same settings appear in Azure Portal: Container app → Networking → Ingress → CORS.
+      # Origins: repository secret ACA_CORS_ORIGINS (comma-separated), or variable ACA_CORS_ORIGINS if secret unset.
+      # Example secret value (one line): https://a.example.com,https://b.example.com,http://localhost:3001
+      - name: Configure ingress CORS (Azure portal)
+        if: success()
+        env:
+          CORS_FROM_SECRET: ${{ secrets.ACA_CORS_ORIGINS }}
+          CORS_FROM_VAR: ${{ vars.ACA_CORS_ORIGINS }}
+        run: |
+          set -euo pipefail
+          RAW="${CORS_FROM_SECRET}"
+          if [ -z "${RAW}" ]; then
+            RAW="${CORS_FROM_VAR}"
+          fi
+          if [ -z "${RAW}" ]; then
+            echo "::error::Set repository secret ACA_CORS_ORIGINS or variable ACA_CORS_ORIGINS to a comma-separated list of allowed origins."
+            exit 1
+          fi
+          ORIGINS=()
+          _CSV="${RAW//,/ }"
+          for _p in ${_CSV}; do
+            _o=$(echo "${_p}" | xargs)
+            [ -z "${_o}" ] && continue
+            ORIGINS+=("${_o}")
+          done
+          if [ "${#ORIGINS[@]}" -eq 0 ]; then
+            echo "::error::ACA_CORS_ORIGINS parsed to zero origins."
+            exit 1
+          fi
+          az containerapp ingress cors update \
+            --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --allowed-origins "${ORIGINS[@]}" \
+            --allowed-methods "*" \
+            --allowed-headers "*" \
+            --expose-headers "*" \
+            --allow-credentials true \
+            --max-age 600
+
+      - name: Resolve Container App URL
+        if: success()
+        id: app-url
+        run: |
+          set -euo pipefail
+          FQDN=$(az containerapp show \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
+            --query "properties.configuration.ingress.fqdn" -o tsv 2>/dev/null || true)
+          if [ -n "${FQDN}" ] && [ "${FQDN}" != "null" ]; then
+            echo "app_url=https://${FQDN}" >> "${GITHUB_OUTPUT}"
+          else
+            echo "app_url=" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Deployment summary
+        if: success()
+        run: |
+          echo "## Azure Container Apps" >> "${GITHUB_STEP_SUMMARY}"
+          echo "Image: \`${{ env.IMAGE_TO_DEPLOY }}\`" >> "${GITHUB_STEP_SUMMARY}"
+          echo "Push: completed (single tag)" >> "${GITHUB_STEP_SUMMARY}"
+          if [ -n "${{ steps.app-url.outputs.app_url }}" ]; then
+            echo "App URL: ${{ steps.app-url.outputs.app_url }}" >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "App URL: (no ingress FQDN from \`az containerapp show\` — check Azure Portal)" >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+  notify:
+    name: Notify Teams
+    if: always()
+    needs:
+      - setup
+      - authorize-prod-only
+      - python-cache
+      - linting
+      - build-and-validate
+      - deploy
+    runs-on:
+      group: CCOE-ONPREM-AZURE
+    steps:
+      - name: Determine pipeline status for Teams
+        id: notify-status
+        if: needs.setup.result == 'success'
+        run: |
+          echo "=== Determining overall status for Teams notification ==="
+          OVERALL="success"
+          if [ "${{ needs.authorize-prod-only.result }}" = "failure" ]; then OVERALL="failure"; fi
+          if [ "${{ needs.python-cache.result }}" = "failure" ]; then OVERALL="failure"; fi
+          if [ "${{ needs.linting.result }}" = "failure" ]; then OVERALL="failure"; fi
+          if [ "${{ needs.build-and-validate.result }}" = "failure" ]; then OVERALL="failure"; fi
+          if [ "${{ needs.deploy.result }}" != "skipped" ] && [ "${{ needs.deploy.result }}" = "failure" ]; then OVERALL="failure"; fi
+          if [ "${{ needs.authorize-prod-only.result }}" = "cancelled" ] \
+            || [ "${{ needs.python-cache.result }}" = "cancelled" ] \
+            || [ "${{ needs.linting.result }}" = "cancelled" ] \
+            || [ "${{ needs.build-and-validate.result }}" = "cancelled" ] \
+            || { [ "${{ needs.deploy.result }}" != "skipped" ] && [ "${{ needs.deploy.result }}" = "cancelled" ]; }; then
+            OVERALL="unstable"
+          fi
+          echo "overall=${OVERALL}" >> "${GITHUB_OUTPUT}"
+          echo "Teams notification status: ${OVERALL}"
+
+      - name: Pipeline notification
+        if: needs.setup.result == 'success' && steps.notify-status.outcome == 'success'
+        uses: LumenTech-Prod/gasl-github-shared-library/.github/actions/notification@d4ac57c12224b475e5a7e131a182d6759f24ade4 #v3.5.0
+        with:
+          project-mal: ${{ needs.setup.outputs.project_mal }}
+          project-repo: ${{ github.event.repository.name }}
+          status: ${{ steps.notify-status.outputs.overall }}
+          teams-webhook: ${{ secrets.TEAMS_WEBHOOK }}
+
+  workflow-summary:
+    name: "Workflow Summary"
+    needs:
+      - setup
+      - authorize-prod-only
+      - python-cache
+      - linting
+      - build-and-validate
+      - deploy
+      - notify
+    if: always() && needs.setup.result == 'success'
+    uses: LumenTech-Prod/gasl-github-shared-library/.github/workflows/workflow-summary.yml@ffe0a592f2cc0e33bd2abafa02a1762ee2c30d29 #v7.0.0
+    with:
+      runnerGroup: CCOE-ONPREM-AZURE
+      encryptedDevopsSecrets: ${{ needs.setup.outputs.encrypted_devops_secrets }}
+      checkGaslVersions: true
+      addPullRequestComment: ${{ github.event_name == 'pull_request' }}
+      checkPerformance: true
+      checkErrors: true
+      checkJira: false
+      globalGateEnabled: true
+    secrets:
+      GASL_UMI_ID: ${{ secrets.GASL_UMI_ID }}
